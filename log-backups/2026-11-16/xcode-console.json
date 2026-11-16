@@ -1,0 +1,386 @@
+[
+  {
+    "timestamp": 809853509.881758,
+    "kind": "osLog",
+    "source": "target",
+    "category": null
+  },
+  {
+    "timestamp": 809853510.094011,
+    "kind": "osLog",
+    "source": "target",
+    "category": "Connection"
+  },
+  {
+    "timestamp": 809853510.09414,
+    "kind": "osLog",
+    "source": "target",
+    "category": "Application"
+  },
+  {
+    "timestamp": 809853510.094563,
+    "kind": "osLog",
+    "source": "target",
+    "category": "Connection"
+  },
+  {
+    "timestamp": 809853510.094604,
+    "kind": "osLog",
+    "source": "target",
+    "category": "Connection"
+  },
+  {
+    "timestamp": 809853510.095013,
+    "kind": "osLog",
+    "source": "target",
+    "category": "Connection"
+  },
+  {
+    "timestamp": 809853510.095046,
+    "kind": "osLog",
+    "source": "target",
+    "category": "Connection"
+  },
+  {
+    "timestamp": 809853510.095413,
+    "kind": "osLog",
+    "source": "target",
+    "category": "Connection"
+  },
+  {
+    "timestamp": 809853510.095471,
+    "kind": "osLog",
+    "source": "target",
+    "category": "Connection"
+  },
+  {
+    "timestamp": 809853510.095484,
+    "kind": "osLog",
+    "source": "target",
+    "category": "Connection"
+  },
+  {
+    "timestamp": 809853510.133643,
+    "kind": "outputIsPrompt",
+    "source": "debugger",
+    "category": null
+  },
+  {
+    "timestamp": 809853510.592666,
+    "kind": "osLog",
+    "source": "target",
+    "category": "Type Declaration Issues"
+  },
+  {
+    "timestamp": 809853514.988088,
+    "kind": "osLog",
+    "source": "target",
+    "category": null
+  },
+  {
+    "timestamp": 809853514.988141,
+    "kind": "osLog",
+    "source": "target",
+    "category": null
+  },
+  {
+    "timestamp": 809853514.988348,
+    "kind": "osLog",
+    "source": "target",
+    "category": "listener"
+  },
+  {
+    "timestamp": 809853515.086583,
+    "kind": "osLog",
+    "source": "target",
+    "category": "Process"
+  },
+  {
+    "timestamp": 809853515.087814,
+    "kind": "osLog",
+    "source": "target",
+    "category": "Process"
+  },
+  {
+    "timestamp": 809853517.261596,
+    "kind": "osLog",
+    "source": "target",
+    "category": null
+  },
+  {
+    "timestamp": 809853517.261647,
+    "kind": "osLog",
+    "source": "target",
+    "category": null
+  },
+  {
+    "timestamp": 809853517.261671,
+    "kind": "osLog",
+    "source": "target",
+    "category": "listener"
+  },
+  {
+    "timestamp": 809853519.324477,
+    "kind": "osLog",
+    "source": "target",
+    "category": null
+  },
+  {
+    "timestamp": 809853519.324615,
+    "kind": "osLog",
+    "source": "target",
+    "category": null
+  },
+  {
+    "timestamp": 809853519.32503,
+    "kind": "osLog",
+    "source": "target",
+    "category": "listener"
+  },
+  {
+    "timestamp": 809853521.447345,
+    "kind": "osLog",
+    "source": "target",
+    "category": null
+  },
+  {
+    "timestamp": 809853521.447438,
+    "kind": "osLog",
+    "source": "target",
+    "category": null
+  },
+  {
+    "timestamp": 809853521.447748,
+    "kind": "osLog",
+    "source": "target",
+    "category": "listener"
+  },
+  {
+    "timestamp": 809853523.534103,
+    "kind": "osLog",
+    "source": "target",
+    "category": null
+  },
+  {
+    "timestamp": 809853523.534158,
+    "kind": "osLog",
+    "source": "target",
+    "category": null
+  },
+  {
+    "timestamp": 809853523.534256,
+    "kind": "osLog",
+    "source": "target",
+    "category": "listener"
+  },
+  {
+    "timestamp": 809853525.614561,
+    "kind": "osLog",
+    "source": "target",
+    "category": null
+  },
+  {
+    "timestamp": 809853525.614684,
+    "kind": "osLog",
+    "source": "target",
+    "category": null
+  },
+  {
+    "timestamp": 809853525.615113,
+    "kind": "osLog",
+    "source": "target",
+    "category": "listener"
+  },
+  {
+    "timestamp": 809853527.691359,
+    "kind": "osLog",
+    "source": "target",
+    "category": null
+  },
+  {
+    "timestamp": 809853527.691411,
+    "kind": "osLog",
+    "source": "target",
+    "category": null
+  },
+  {
+    "timestamp": 809853527.691436,
+    "kind": "osLog",
+    "source": "target",
+    "category": "listener"
+  },
+  {
+    "timestamp": 809853529.788708,
+    "kind": "osLog",
+    "source": "target",
+    "category": null
+  },
+  {
+    "timestamp": 809853529.788828,
+    "kind": "osLog",
+    "source": "target",
+    "category": null
+  },
+  {
+    "timestamp": 809853529.788892,
+    "kind": "osLog",
+    "source": "target",
+    "category": "listener"
+  },
+  {
+    "timestamp": 809853531.888398,
+    "kind": "osLog",
+    "source": "target",
+    "category": null
+  },
+  {
+    "timestamp": 809853531.888524,
+    "kind": "osLog",
+    "source": "target",
+    "category": null
+  },
+  {
+    "timestamp": 809853531.888587,
+    "kind": "osLog",
+    "source": "target",
+    "category": "listener"
+  },
+  {
+    "timestamp": 809853533.988637,
+    "kind": "osLog",
+    "source": "target",
+    "category": null
+  },
+  {
+    "timestamp": 809853533.98889,
+    "kind": "osLog",
+    "source": "target",
+    "category": null
+  },
+  {
+    "timestamp": 809853533.989398,
+    "kind": "osLog",
+    "source": "target",
+    "category": "listener"
+  },
+  {
+    "timestamp": 809853536.088075,
+    "kind": "osLog",
+    "source": "target",
+    "category": null
+  },
+  {
+    "timestamp": 809853536.088205,
+    "kind": "osLog",
+    "source": "target",
+    "category": null
+  },
+  {
+    "timestamp": 809853536.088662,
+    "kind": "osLog",
+    "source": "target",
+    "category": "listener"
+  },
+  {
+    "timestamp": 809853538.187476,
+    "kind": "osLog",
+    "source": "target",
+    "category": null
+  },
+  {
+    "timestamp": 809853538.187582,
+    "kind": "osLog",
+    "source": "target",
+    "category": null
+  },
+  {
+    "timestamp": 809853538.187644,
+    "kind": "osLog",
+    "source": "target",
+    "category": "listener"
+  },
+  {
+    "timestamp": 809853540.288029,
+    "kind": "osLog",
+    "source": "target",
+    "category": null
+  },
+  {
+    "timestamp": 809853540.288155,
+    "kind": "osLog",
+    "source": "target",
+    "category": null
+  },
+  {
+    "timestamp": 809853540.288638,
+    "kind": "osLog",
+    "source": "target",
+    "category": "listener"
+  },
+  {
+    "timestamp": 809853542.388216,
+    "kind": "osLog",
+    "source": "target",
+    "category": null
+  },
+  {
+    "timestamp": 809853542.388408,
+    "kind": "osLog",
+    "source": "target",
+    "category": null
+  },
+  {
+    "timestamp": 809853542.388831,
+    "kind": "osLog",
+    "source": "target",
+    "category": "listener"
+  },
+  {
+    "timestamp": 809853544.487865,
+    "kind": "osLog",
+    "source": "target",
+    "category": null
+  },
+  {
+    "timestamp": 809853544.48799,
+    "kind": "osLog",
+    "source": "target",
+    "category": null
+  },
+  {
+    "timestamp": 809853544.488413,
+    "kind": "osLog",
+    "source": "target",
+    "category": "listener"
+  },
+  {
+    "timestamp": 809853546.587775,
+    "kind": "osLog",
+    "source": "target",
+    "category": null
+  },
+  {
+    "timestamp": 809853546.587874,
+    "kind": "osLog",
+    "source": "target",
+    "category": null
+  },
+  {
+    "timestamp": 809853546.588238,
+    "kind": "osLog",
+    "source": "target",
+    "category": "listener"
+  },
+  {
+    "timestamp": 809853546.665303,
+    "kind": "osLog",
+    "source": "target",
+    "category": "registration"
+  },
+  {
+    "timestamp": 809853548.38736,
+    "kind": "outputIsPrompt",
+    "source": "debugger",
+    "category": null
+  }
+]

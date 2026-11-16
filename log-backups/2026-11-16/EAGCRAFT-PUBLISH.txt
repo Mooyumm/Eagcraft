@@ -1,0 +1,19 @@
+Eagcraft 公开发布工作区
+
+GitHub 仓库：https://github.com/Mooyumm/Eagcraft
+本机发布仓库：dist/eagcraft-public
+本机发布附件：dist/eagcraft-release
+
+公开仓库从当前项目源码创建独立历史；原项目 Git 历史保留不变。
+未来修改和发布时请留意两个工作区的同步，避免只更新原项目却遗漏公开仓库。
+公开 README、MIT 许可证、非代码资源说明位于 dist/eagcraft-public。
+
+首个预发布标签：v0.1.0-preview
+安装包沿用灵感库 1.3 build 12（2026-09-14），不是从公开快照重新构建。
+
+GitHub Git 传输在此次发布时失败（HTTP/2 framing / Empty reply），改用官方 API 完成发布。
+公开源码提交：7e435f48f5d7f8386bc726054b8635028f7b5d8c
+源码文件树：5706eb0b6d02950f71eb142e60a1d3a13ce18cd5（与本机公开源码文件树一致）
+远端包含 API 初始化 README 的父提交，本机公开仓库仍是独立根提交。
+后续开发前请从 GitHub 重新克隆或先 fetch 并对齐历史；不要强制推送覆盖远端。
+预发布地址：https://github.com/Mooyumm/Eagcraft/releases/tag/v0.1.0-preview

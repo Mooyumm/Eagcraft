@@ -1,0 +1,1107 @@
+{
+  "stage": "Xcode.IDEActivityLogDomainType.BuildLog",
+  "durationSeconds": 15.183578968048096,
+  "result": "succeeded",
+  "startTime": 1788160692.82,
+  "warnings": [],
+  "steps": [
+    {
+      "stage": "Xcode.IDEActivityLogDomainType.XCBuild.Preparation",
+      "durationSeconds": 15.134253978729248,
+      "result": "succeeded",
+      "startTime": 1788160692.865,
+      "warnings": [],
+      "steps": [
+        {
+          "stage": "com.apple.dt.IDE.BuildLogSection",
+          "durationSeconds": 0.031231999397277832,
+          "result": "succeeded",
+          "startTime": 1788160692.865,
+          "warnings": [],
+          "steps": []
+        },
+        {
+          "stage": "com.apple.dt.IDE.BuildLogSection",
+          "durationSeconds": 0.00006699562072753906,
+          "result": "succeeded",
+          "startTime": 1788160692.897,
+          "warnings": [],
+          "steps": []
+        },
+        {
+          "stage": "com.apple.dt.IDE.BuildLogSection",
+          "durationSeconds": 0.01128995418548584,
+          "result": "succeeded",
+          "startTime": 1788160692.898,
+          "warnings": [],
+          "steps": []
+        },
+        {
+          "stage": "com.apple.dt.IDE.BuildLogSection",
+          "durationSeconds": 0.0010460615158081055,
+          "result": "succeeded",
+          "startTime": 1788160692.909,
+          "warnings": [],
+          "steps": []
+        },
+        {
+          "stage": "com.apple.dt.IDE.BuildLogSection",
+          "durationSeconds": 0.008594036102294922,
+          "result": "succeeded",
+          "startTime": 1788160692.91,
+          "warnings": [],
+          "steps": []
+        },
+        {
+          "stage": "com.apple.dt.IDE.BuildLogSection",
+          "durationSeconds": 0.022117972373962402,
+          "result": "succeeded",
+          "startTime": 1788160692.919,
+          "warnings": [],
+          "steps": []
+        },
+        {
+          "stage": "com.apple.dt.IDE.BuildLogSection",
+          "durationSeconds": 1.3188409805297852,
+          "result": "succeeded",
+          "startTime": 1788160692.948,
+          "warnings": [],
+          "steps": [
+            {
+              "stage": "com.apple.dt.IDE.BuildLogSection",
+              "durationSeconds": 0.42318904399871826,
+              "result": "succeeded",
+              "startTime": 1788160692.965,
+              "warnings": [],
+              "steps": []
+            },
+            {
+              "stage": "com.apple.dt.IDE.BuildLogSection",
+              "durationSeconds": 1.2817339897155762,
+              "result": "succeeded",
+              "startTime": 1788160692.966,
+              "warnings": [],
+              "steps": []
+            },
+            {
+              "stage": "com.apple.dt.IDE.BuildLogSection",
+              "durationSeconds": 0.16367292404174805,
+              "result": "succeeded",
+              "startTime": 1788160692.967,
+              "warnings": [],
+              "steps": []
+            },
+            {
+              "stage": "com.apple.dt.IDE.BuildLogSection",
+              "durationSeconds": 1.2826600074768066,
+              "result": "succeeded",
+              "startTime": 1788160692.967,
+              "warnings": [],
+              "steps": []
+            },
+            {
+              "stage": "com.apple.dt.IDE.BuildLogSection",
+              "durationSeconds": 0.09445405006408691,
+              "result": "succeeded",
+              "startTime": 1788160693.392,
+              "warnings": [],
+              "steps": []
+            }
+          ]
+        },
+        {
+          "stage": "com.apple.dt.IDE.BuildLogSection",
+          "durationSeconds": 2.3514209985733032,
+          "result": "succeeded",
+          "startTime": 1788160694.289,
+          "warnings": [],
+          "steps": []
+        },
+        {
+          "stage": "com.apple.dt.IDE.BuildLogSection",
+          "durationSeconds": 0.3528430461883545,
+          "result": "succeeded",
+          "startTime": 1788160698.004,
+          "warnings": [],
+          "steps": []
+        },
+        {
+          "stage": "com.apple.dt.IDE.BuildLogSection",
+          "durationSeconds": 0.08039999008178711,
+          "result": "succeeded",
+          "startTime": 1788160698.004,
+          "warnings": [],
+          "steps": []
+        },
+        {
+          "stage": "com.apple.dt.IDE.BuildLogSection",
+          "durationSeconds": 0.2094120979309082,
+          "result": "succeeded",
+          "startTime": 1788160698.004,
+          "warnings": [],
+          "steps": []
+        },
+        {
+          "stage": "com.apple.dt.IDE.BuildLogSection",
+          "durationSeconds": 0.13381898403167725,
+          "result": "succeeded",
+          "startTime": 1788160698.004,
+          "warnings": [],
+          "steps": []
+        },
+        {
+          "stage": "com.apple.dt.IDE.BuildLogSection",
+          "durationSeconds": 0.12269103527069092,
+          "result": "succeeded",
+          "startTime": 1788160698.004,
+          "warnings": [],
+          "steps": []
+        },
+        {
+          "stage": "com.apple.dt.IDE.BuildLogSection",
+          "durationSeconds": 0.06087803840637207,
+          "result": "succeeded",
+          "startTime": 1788160698.085,
+          "warnings": [],
+          "steps": []
+        },
+        {
+          "stage": "com.apple.dt.IDE.BuildLogSection",
+          "durationSeconds": 0.07813096046447754,
+          "result": "succeeded",
+          "startTime": 1788160698.145,
+          "warnings": [],
+          "steps": []
+        },
+        {
+          "stage": "com.apple.dt.IDE.BuildLogSection",
+          "durationSeconds": 0.0928720235824585,
+          "result": "succeeded",
+          "startTime": 1788160698.214,
+          "warnings": [],
+          "steps": []
+        },
+        {
+          "stage": "com.apple.dt.IDE.BuildLogSection",
+          "durationSeconds": 0.0742189884185791,
+          "result": "succeeded",
+          "startTime": 1788160698.224,
+          "warnings": [],
+          "steps": []
+        },
+        {
+          "stage": "com.apple.dt.IDE.BuildLogSection",
+          "durationSeconds": 0.041674017906188965,
+          "result": "succeeded",
+          "startTime": 1788160698.306,
+          "warnings": [],
+          "steps": []
+        },
+        {
+          "stage": "com.apple.dt.IDE.BuildLogSection",
+          "durationSeconds": 0.07943892478942871,
+          "result": "succeeded",
+          "startTime": 1788160698.307,
+          "warnings": [],
+          "steps": []
+        },
+        {
+          "stage": "com.apple.dt.IDE.BuildLogSection",
+          "durationSeconds": 0.18079900741577148,
+          "result": "succeeded",
+          "startTime": 1788160698.386,
+          "warnings": [],
+          "steps": []
+        }
+      ]
+    },
+    {
+      "stage": "com.apple.dt.IDE.LogSection",
+      "durationSeconds": 0.0002859830856323242,
+      "result": "succeeded",
+      "startTime": 1788160692.897,
+      "warnings": [],
+      "steps": []
+    },
+    {
+      "stage": "Xcode.IDEActivityLogDomainType.target.product-type.target",
+      "durationSeconds": 3.6701080799102783,
+      "result": "succeeded",
+      "startTime": 1788160694.312,
+      "warnings": [],
+      "steps": [
+        {
+          "stage": "com.apple.dt.IDE.BuildLogSection",
+          "durationSeconds": 0.0008050203323364258,
+          "result": "succeeded",
+          "startTime": 1787790249.689,
+          "warnings": [],
+          "steps": []
+        },
+        {
+          "stage": "com.apple.dt.IDE.BuildLogSection",
+          "durationSeconds": 0.0008809566497802734,
+          "result": "succeeded",
+          "startTime": 1787790249.689,
+          "warnings": [],
+          "steps": []
+        },
+        {
+          "stage": "com.apple.dt.IDE.BuildLogSection",
+          "durationSeconds": 0.0009459257125854492,
+          "result": "succeeded",
+          "startTime": 1787790249.689,
+          "warnings": [],
+          "steps": []
+        },
+        {
+          "stage": "com.apple.dt.IDE.BuildLogSection",
+          "durationSeconds": 0.0007740259170532227,
+          "result": "succeeded",
+          "startTime": 1787790249.689,
+          "warnings": [],
+          "steps": []
+        },
+        {
+          "stage": "com.apple.dt.IDE.BuildLogSection",
+          "durationSeconds": 0.0017049312591552734,
+          "result": "succeeded",
+          "startTime": 1787790249.686,
+          "warnings": [],
+          "steps": []
+        },
+        {
+          "stage": "com.apple.dt.IDE.BuildLogSection",
+          "durationSeconds": 0.001672983169555664,
+          "result": "succeeded",
+          "startTime": 1787790249.687,
+          "warnings": [],
+          "steps": []
+        },
+        {
+          "stage": "com.apple.dt.IDE.BuildLogSection",
+          "durationSeconds": 0.0016249418258666992,
+          "result": "succeeded",
+          "startTime": 1787790249.687,
+          "warnings": [],
+          "steps": []
+        },
+        {
+          "stage": "com.apple.dt.IDE.BuildLogSection",
+          "durationSeconds": 0.0017279386520385742,
+          "result": "succeeded",
+          "startTime": 1787790249.687,
+          "warnings": [],
+          "steps": []
+        },
+        {
+          "stage": "com.apple.dt.IDE.BuildLogSection",
+          "durationSeconds": 0.001453995704650879,
+          "result": "succeeded",
+          "startTime": 1787790249.685,
+          "warnings": [],
+          "steps": []
+        },
+        {
+          "stage": "com.apple.dt.IDE.BuildLogSection",
+          "durationSeconds": 0.0016030073165893555,
+          "result": "succeeded",
+          "startTime": 1787790249.686,
+          "warnings": [],
+          "steps": []
+        },
+        {
+          "stage": "com.apple.dt.IDE.BuildLogSection",
+          "durationSeconds": 0.0016289949417114258,
+          "result": "succeeded",
+          "startTime": 1787790249.685,
+          "warnings": [],
+          "steps": []
+        },
+        {
+          "stage": "com.apple.dt.IDE.BuildLogSection",
+          "durationSeconds": 0.0017969608306884766,
+          "result": "succeeded",
+          "startTime": 1787790249.688,
+          "warnings": [],
+          "steps": []
+        },
+        {
+          "stage": "com.apple.dt.IDE.BuildLogSection",
+          "durationSeconds": 0.00025403499603271484,
+          "result": "succeeded",
+          "startTime": 1787790249.69,
+          "warnings": [],
+          "steps": []
+        },
+        {
+          "stage": "com.apple.dt.IDE.BuildLogSection",
+          "durationSeconds": 0.0038139820098876953,
+          "result": "succeeded",
+          "startTime": 1787790249.69,
+          "warnings": [],
+          "steps": []
+        },
+        {
+          "stage": "com.apple.dt.IDE.BuildLogSection",
+          "durationSeconds": 0.0014480352401733398,
+          "result": "succeeded",
+          "startTime": 1787790249.687,
+          "warnings": [],
+          "steps": []
+        },
+        {
+          "stage": "com.apple.dt.IDE.BuildLogSection",
+          "durationSeconds": 0.0016689300537109375,
+          "result": "succeeded",
+          "startTime": 1787790249.686,
+          "warnings": [],
+          "steps": []
+        },
+        {
+          "stage": "com.apple.dt.IDE.BuildLogSection",
+          "durationSeconds": 0.0015668869018554688,
+          "result": "succeeded",
+          "startTime": 1787790249.686,
+          "warnings": [],
+          "steps": []
+        },
+        {
+          "stage": "com.apple.dt.IDE.BuildLogSection",
+          "durationSeconds": 0.03273200988769531,
+          "result": "succeeded",
+          "startTime": 1788160694.313,
+          "warnings": [],
+          "steps": []
+        },
+        {
+          "stage": "com.apple.dt.IDE.BuildLogSection",
+          "durationSeconds": 0.0017620325088500977,
+          "result": "succeeded",
+          "startTime": 1787790249.688,
+          "warnings": [],
+          "steps": []
+        },
+        {
+          "stage": "com.apple.dt.IDE.BuildLogSection",
+          "durationSeconds": 0.001510024070739746,
+          "result": "succeeded",
+          "startTime": 1787790249.688,
+          "warnings": [],
+          "steps": []
+        },
+        {
+          "stage": "com.apple.dt.IDE.BuildLogSection",
+          "durationSeconds": 0.0015840530395507812,
+          "result": "succeeded",
+          "startTime": 1787790249.688,
+          "warnings": [],
+          "steps": []
+        },
+        {
+          "stage": "com.apple.dt.IDE.BuildLogSection",
+          "durationSeconds": 0.001989006996154785,
+          "result": "succeeded",
+          "startTime": 1788160694.313,
+          "warnings": [],
+          "steps": []
+        },
+        {
+          "stage": "com.apple.dt.IDE.BuildLogSection",
+          "durationSeconds": 0.0024099349975585938,
+          "result": "succeeded",
+          "startTime": 1787790249.695,
+          "warnings": [],
+          "steps": []
+        },
+        {
+          "stage": "com.apple.dt.IDE.BuildLogSection",
+          "durationSeconds": 0.0015749931335449219,
+          "result": "succeeded",
+          "startTime": 1787790249.695,
+          "warnings": [],
+          "steps": []
+        },
+        {
+          "stage": "com.apple.dt.IDE.BuildLogSection",
+          "durationSeconds": 0.0029109716415405273,
+          "result": "succeeded",
+          "startTime": 1787790249.695,
+          "warnings": [],
+          "steps": []
+        },
+        {
+          "stage": "com.apple.dt.IDE.BuildLogSection",
+          "durationSeconds": 0.48403000831604004,
+          "result": "succeeded",
+          "startTime": 1788160696.645,
+          "warnings": [],
+          "steps": []
+        },
+        {
+          "stage": "com.apple.dt.IDE.BuildLogSection",
+          "durationSeconds": 0.37442708015441895,
+          "result": "succeeded",
+          "startTime": 1788160697.131,
+          "warnings": [],
+          "steps": [
+            {
+              "stage": "com.apple.dt.IDE.BuildLogSection",
+              "durationSeconds": 0.3494150638580322,
+              "result": "succeeded",
+              "startTime": 1788160697.156,
+              "warnings": [],
+              "steps": []
+            }
+          ]
+        },
+        {
+          "stage": "com.apple.dt.IDE.BuildLogSection",
+          "durationSeconds": 0.5919209718704224,
+          "result": "succeeded",
+          "startTime": 1788160697.133,
+          "warnings": [],
+          "steps": [
+            {
+              "stage": "com.apple.dt.IDE.BuildLogSection",
+              "durationSeconds": 0.566897988319397,
+              "result": "succeeded",
+              "startTime": 1788160697.156,
+              "warnings": [],
+              "steps": []
+            }
+          ]
+        },
+        {
+          "stage": "com.apple.dt.IDE.BuildLogSection",
+          "durationSeconds": 0.00009393692016601562,
+          "result": "succeeded",
+          "startTime": 1788160697.506,
+          "warnings": [],
+          "steps": []
+        },
+        {
+          "stage": "com.apple.dt.IDE.BuildLogSection",
+          "durationSeconds": 0.0007219314575195312,
+          "result": "succeeded",
+          "startTime": 1788160697.506,
+          "warnings": [],
+          "steps": []
+        },
+        {
+          "stage": "com.apple.dt.IDE.BuildLogSection",
+          "durationSeconds": 0.001508951187133789,
+          "result": "succeeded",
+          "startTime": 1787790251.349,
+          "warnings": [],
+          "steps": []
+        },
+        {
+          "stage": "com.apple.dt.IDE.BuildLogSection",
+          "durationSeconds": 0.0009870529174804688,
+          "result": "succeeded",
+          "startTime": 1787790251.348,
+          "warnings": [],
+          "steps": []
+        },
+        {
+          "stage": "com.apple.dt.IDE.BuildLogSection",
+          "durationSeconds": 0.006087064743041992,
+          "result": "succeeded",
+          "startTime": 1788160697.509,
+          "warnings": [],
+          "steps": []
+        },
+        {
+          "stage": "com.apple.dt.IDE.BuildLogSection",
+          "durationSeconds": 0.0016649961471557617,
+          "result": "succeeded",
+          "startTime": 1787790251.349,
+          "warnings": [],
+          "steps": []
+        },
+        {
+          "stage": "com.apple.dt.IDE.BuildLogSection",
+          "durationSeconds": 0.0008540153503417969,
+          "result": "succeeded",
+          "startTime": 1788160697.515,
+          "warnings": [],
+          "steps": []
+        },
+        {
+          "stage": "com.apple.dt.IDE.BuildLogSection",
+          "durationSeconds": 0.0010319948196411133,
+          "result": "succeeded",
+          "startTime": 1788160697.725,
+          "warnings": [],
+          "steps": []
+        },
+        {
+          "stage": "com.apple.dt.IDE.BuildLogSection",
+          "durationSeconds": 0.0008310079574584961,
+          "result": "succeeded",
+          "startTime": 1788160697.728,
+          "warnings": [],
+          "steps": []
+        },
+        {
+          "stage": "com.apple.dt.IDE.BuildLogSection",
+          "durationSeconds": 0.0016620159149169922,
+          "result": "succeeded",
+          "startTime": 1787790249.686,
+          "warnings": [],
+          "steps": []
+        },
+        {
+          "stage": "com.apple.dt.IDE.BuildLogSection",
+          "durationSeconds": 0.001726984977722168,
+          "result": "succeeded",
+          "startTime": 1787790249.686,
+          "warnings": [],
+          "steps": []
+        },
+        {
+          "stage": "com.apple.dt.IDE.BuildLogSection",
+          "durationSeconds": 0.16622710227966309,
+          "result": "succeeded",
+          "startTime": 1788160697.729,
+          "warnings": [],
+          "steps": []
+        },
+        {
+          "stage": "com.apple.dt.IDE.BuildLogSection",
+          "durationSeconds": 0.0011850595474243164,
+          "result": "succeeded",
+          "startTime": 1788160697.896,
+          "warnings": [],
+          "steps": []
+        },
+        {
+          "stage": "com.apple.dt.IDE.BuildLogSection",
+          "durationSeconds": 0.0016480684280395508,
+          "result": "succeeded",
+          "startTime": 1787790249.685,
+          "warnings": [],
+          "steps": []
+        },
+        {
+          "stage": "com.apple.dt.IDE.BuildLogSection",
+          "durationSeconds": 0.023774027824401855,
+          "result": "succeeded",
+          "startTime": 1788160697.897,
+          "warnings": [],
+          "steps": []
+        },
+        {
+          "stage": "com.apple.dt.IDE.BuildLogSection",
+          "durationSeconds": 0.0312809944152832,
+          "result": "succeeded",
+          "startTime": 1788160697.921,
+          "warnings": [],
+          "steps": []
+        },
+        {
+          "stage": "com.apple.dt.IDE.BuildLogSection",
+          "durationSeconds": 0.012902975082397461,
+          "result": "succeeded",
+          "startTime": 1788160697.952,
+          "warnings": [],
+          "steps": []
+        },
+        {
+          "stage": "com.apple.dt.IDE.BuildLogSection",
+          "durationSeconds": 0.007294058799743652,
+          "result": "succeeded",
+          "startTime": 1788160697.965,
+          "warnings": [],
+          "steps": []
+        },
+        {
+          "stage": "com.apple.dt.IDE.BuildLogSection",
+          "durationSeconds": 0.009950041770935059,
+          "result": "succeeded",
+          "startTime": 1788160697.973,
+          "warnings": [],
+          "steps": []
+        },
+        {
+          "stage": "com.apple.dt.IDE.BuildLogSection",
+          "durationSeconds": 0.007776975631713867,
+          "result": "succeeded",
+          "startTime": 1787790252.652,
+          "warnings": [],
+          "steps": []
+        },
+        {
+          "stage": "com.apple.dt.IDE.BuildLogSection",
+          "durationSeconds": 0.004413008689880371,
+          "result": "succeeded",
+          "startTime": 1787790252.66,
+          "warnings": [],
+          "steps": []
+        }
+      ]
+    },
+    {
+      "stage": "Xcode.IDEActivityLogDomainType.target.product-type.application",
+      "durationSeconds": 10.46072793006897,
+      "result": "succeeded",
+      "startTime": 1788160697.519,
+      "warnings": [],
+      "steps": [
+        {
+          "stage": "com.apple.dt.IDE.BuildLogSection",
+          "durationSeconds": 0.4737449884414673,
+          "result": "succeeded",
+          "startTime": 1788160697.52,
+          "warnings": [],
+          "steps": []
+        },
+        {
+          "stage": "com.apple.dt.IDE.BuildLogSection",
+          "durationSeconds": 0.021452903747558594,
+          "result": "succeeded",
+          "startTime": 1788160697.983,
+          "warnings": [],
+          "steps": []
+        },
+        {
+          "stage": "com.apple.dt.IDE.BuildLogSection",
+          "durationSeconds": 0.8196190595626831,
+          "result": "succeeded",
+          "startTime": 1788160698.567,
+          "warnings": [],
+          "steps": [
+            {
+              "stage": "com.apple.dt.IDE.BuildLogSection",
+              "durationSeconds": 0.7794229984283447,
+              "result": "succeeded",
+              "startTime": 1788160698.596,
+              "warnings": [],
+              "steps": []
+            }
+          ]
+        },
+        {
+          "stage": "com.apple.dt.IDE.BuildLogSection",
+          "durationSeconds": 0.9114609956741333,
+          "result": "succeeded",
+          "startTime": 1788160698.569,
+          "warnings": [],
+          "steps": [
+            {
+              "stage": "com.apple.dt.IDE.BuildLogSection",
+              "durationSeconds": 0.8702689409255981,
+              "result": "succeeded",
+              "startTime": 1788160698.607,
+              "warnings": [],
+              "steps": []
+            }
+          ]
+        },
+        {
+          "stage": "com.apple.dt.IDE.BuildLogSection",
+          "durationSeconds": 0.5656560659408569,
+          "result": "succeeded",
+          "startTime": 1788160698.57,
+          "warnings": [],
+          "steps": [
+            {
+              "stage": "com.apple.dt.IDE.BuildLogSection",
+              "durationSeconds": 0.5224010944366455,
+              "result": "succeeded",
+              "startTime": 1788160698.61,
+              "warnings": [],
+              "steps": []
+            }
+          ]
+        },
+        {
+          "stage": "com.apple.dt.IDE.BuildLogSection",
+          "durationSeconds": 1.5267499685287476,
+          "result": "succeeded",
+          "startTime": 1788160698.572,
+          "warnings": [],
+          "steps": [
+            {
+              "stage": "com.apple.dt.IDE.BuildLogSection",
+              "durationSeconds": 1.4790840148925781,
+              "result": "succeeded",
+              "startTime": 1788160698.615,
+              "warnings": [],
+              "steps": []
+            }
+          ]
+        },
+        {
+          "stage": "com.apple.dt.IDE.BuildLogSection",
+          "durationSeconds": 0.35369598865509033,
+          "result": "succeeded",
+          "startTime": 1788160698.573,
+          "warnings": [],
+          "steps": [
+            {
+              "stage": "com.apple.dt.IDE.BuildLogSection",
+              "durationSeconds": 0.31944096088409424,
+              "result": "succeeded",
+              "startTime": 1788160698.6,
+              "warnings": [],
+              "steps": []
+            }
+          ]
+        },
+        {
+          "stage": "com.apple.dt.IDE.BuildLogSection",
+          "durationSeconds": 1.1152620315551758,
+          "result": "succeeded",
+          "startTime": 1788160698.575,
+          "warnings": [],
+          "steps": [
+            {
+              "stage": "com.apple.dt.IDE.BuildLogSection",
+              "durationSeconds": 1.0768730640411377,
+              "result": "succeeded",
+              "startTime": 1788160698.61,
+              "warnings": [],
+              "steps": []
+            }
+          ]
+        },
+        {
+          "stage": "com.apple.dt.IDE.BuildLogSection",
+          "durationSeconds": 1.6583929061889648,
+          "result": "succeeded",
+          "startTime": 1788160698.577,
+          "warnings": [],
+          "steps": [
+            {
+              "stage": "com.apple.dt.IDE.BuildLogSection",
+              "durationSeconds": 1.616603970527649,
+              "result": "succeeded",
+              "startTime": 1788160698.619,
+              "warnings": [
+                "Reference to captured var 'self' in concurrently-executing code; this is an error in the Swift 6 language mode",
+                "Reference to captured var 'self' in concurrently-executing code; this is an error in the Swift 6 language mode"
+              ],
+              "steps": []
+            }
+          ]
+        },
+        {
+          "stage": "com.apple.dt.IDE.BuildLogSection",
+          "durationSeconds": 8.930519938468933,
+          "result": "succeeded",
+          "startTime": 1788160698.579,
+          "warnings": [],
+          "steps": [
+            {
+              "stage": "com.apple.dt.IDE.BuildLogSection",
+              "durationSeconds": 8.891052007675171,
+              "result": "succeeded",
+              "startTime": 1788160698.618,
+              "warnings": [
+                "Main actor-isolated property 'message' can not be referenced from a nonisolated context",
+                "Reference to captured var 'self' in concurrently-executing code; this is an error in the Swift 6 language mode",
+                "Reference to captured var 'self' in concurrently-executing code; this is an error in the Swift 6 language mode",
+                "Main actor-isolated static property 'extensionBundleIdentifier' can not be referenced from a Sendable closure",
+                "Reference to captured var 'self' in concurrently-executing code; this is an error in the Swift 6 language mode"
+              ],
+              "steps": []
+            }
+          ]
+        },
+        {
+          "stage": "com.apple.dt.IDE.BuildLogSection",
+          "durationSeconds": 0.5193639993667603,
+          "result": "succeeded",
+          "startTime": 1788160698.58,
+          "warnings": [],
+          "steps": [
+            {
+              "stage": "com.apple.dt.IDE.BuildLogSection",
+              "durationSeconds": 0.48110103607177734,
+              "result": "succeeded",
+              "startTime": 1788160698.616,
+              "warnings": [],
+              "steps": []
+            }
+          ]
+        },
+        {
+          "stage": "com.apple.dt.IDE.BuildLogSection",
+          "durationSeconds": 0.31756794452667236,
+          "result": "succeeded",
+          "startTime": 1788160698.582,
+          "warnings": [],
+          "steps": [
+            {
+              "stage": "com.apple.dt.IDE.BuildLogSection",
+              "durationSeconds": 0.26528000831604004,
+              "result": "succeeded",
+              "startTime": 1788160698.63,
+              "warnings": [],
+              "steps": []
+            }
+          ]
+        },
+        {
+          "stage": "com.apple.dt.IDE.BuildLogSection",
+          "durationSeconds": 0.4364140033721924,
+          "result": "succeeded",
+          "startTime": 1788160698.9,
+          "warnings": [],
+          "steps": [
+            {
+              "stage": "com.apple.dt.IDE.BuildLogSection",
+              "durationSeconds": 0.39197301864624023,
+              "result": "succeeded",
+              "startTime": 1788160698.942,
+              "warnings": [],
+              "steps": []
+            }
+          ]
+        },
+        {
+          "stage": "com.apple.dt.IDE.BuildLogSection",
+          "durationSeconds": 0.00018298625946044922,
+          "result": "succeeded",
+          "startTime": 1788160698.908,
+          "warnings": [],
+          "steps": []
+        },
+        {
+          "stage": "com.apple.dt.IDE.BuildLogSection",
+          "durationSeconds": 0.0004730224609375,
+          "result": "succeeded",
+          "startTime": 1788160698.927,
+          "warnings": [],
+          "steps": []
+        },
+        {
+          "stage": "com.apple.dt.IDE.BuildLogSection",
+          "durationSeconds": 0.002569913864135742,
+          "result": "succeeded",
+          "startTime": 1788160699.1,
+          "warnings": [],
+          "steps": []
+        },
+        {
+          "stage": "com.apple.dt.IDE.BuildLogSection",
+          "durationSeconds": 0.001356959342956543,
+          "result": "succeeded",
+          "startTime": 1788160699.136,
+          "warnings": [],
+          "steps": []
+        },
+        {
+          "stage": "com.apple.dt.IDE.BuildLogSection",
+          "durationSeconds": 0.0015079975128173828,
+          "result": "succeeded",
+          "startTime": 1788160699.337,
+          "warnings": [],
+          "steps": []
+        },
+        {
+          "stage": "com.apple.dt.IDE.BuildLogSection",
+          "durationSeconds": 0.00011897087097167969,
+          "result": "succeeded",
+          "startTime": 1788160699.387,
+          "warnings": [],
+          "steps": []
+        },
+        {
+          "stage": "com.apple.dt.IDE.BuildLogSection",
+          "durationSeconds": 0.002101898193359375,
+          "result": "succeeded",
+          "startTime": 1788160699.387,
+          "warnings": [],
+          "steps": []
+        },
+        {
+          "stage": "com.apple.dt.IDE.BuildLogSection",
+          "durationSeconds": 0.0026029348373413086,
+          "result": "succeeded",
+          "startTime": 1788160699.391,
+          "warnings": [],
+          "steps": []
+        },
+        {
+          "stage": "com.apple.dt.IDE.BuildLogSection",
+          "durationSeconds": 0.0020110607147216797,
+          "result": "succeeded",
+          "startTime": 1788160699.393,
+          "warnings": [],
+          "steps": []
+        },
+        {
+          "stage": "com.apple.dt.IDE.BuildLogSection",
+          "durationSeconds": 0.00212705135345459,
+          "result": "succeeded",
+          "startTime": 1788160699.393,
+          "warnings": [],
+          "steps": []
+        },
+        {
+          "stage": "com.apple.dt.IDE.BuildLogSection",
+          "durationSeconds": 0.002297043800354004,
+          "result": "succeeded",
+          "startTime": 1788160699.393,
+          "warnings": [],
+          "steps": []
+        },
+        {
+          "stage": "com.apple.dt.IDE.BuildLogSection",
+          "durationSeconds": 0.002380967140197754,
+          "result": "succeeded",
+          "startTime": 1788160699.48,
+          "warnings": [],
+          "steps": []
+        },
+        {
+          "stage": "com.apple.dt.IDE.BuildLogSection",
+          "durationSeconds": 0.003345012664794922,
+          "result": "succeeded",
+          "startTime": 1788160699.69,
+          "warnings": [],
+          "steps": []
+        },
+        {
+          "stage": "com.apple.dt.IDE.BuildLogSection",
+          "durationSeconds": 0.004065036773681641,
+          "result": "succeeded",
+          "startTime": 1788160700.098,
+          "warnings": [],
+          "steps": []
+        },
+        {
+          "stage": "com.apple.dt.IDE.BuildLogSection",
+          "durationSeconds": 0.003859996795654297,
+          "result": "succeeded",
+          "startTime": 1788160700.235,
+          "warnings": [],
+          "steps": []
+        },
+        {
+          "stage": "com.apple.dt.IDE.BuildLogSection",
+          "durationSeconds": 0.00009000301361083984,
+          "result": "succeeded",
+          "startTime": 1788160707.509,
+          "warnings": [],
+          "steps": []
+        },
+        {
+          "stage": "com.apple.dt.IDE.BuildLogSection",
+          "durationSeconds": 0.000102996826171875,
+          "result": "succeeded",
+          "startTime": 1788160707.509,
+          "warnings": [],
+          "steps": []
+        },
+        {
+          "stage": "com.apple.dt.IDE.BuildLogSection",
+          "durationSeconds": 0.0005040168762207031,
+          "result": "succeeded",
+          "startTime": 1788160707.51,
+          "warnings": [],
+          "steps": []
+        },
+        {
+          "stage": "com.apple.dt.IDE.BuildLogSection",
+          "durationSeconds": 0.00013208389282226562,
+          "result": "succeeded",
+          "startTime": 1788160707.51,
+          "warnings": [],
+          "steps": []
+        },
+        {
+          "stage": "com.apple.dt.IDE.BuildLogSection",
+          "durationSeconds": 0.00008499622344970703,
+          "result": "succeeded",
+          "startTime": 1788160707.51,
+          "warnings": [],
+          "steps": []
+        },
+        {
+          "stage": "com.apple.dt.IDE.BuildLogSection",
+          "durationSeconds": 0.00008797645568847656,
+          "result": "succeeded",
+          "startTime": 1788160707.511,
+          "warnings": [],
+          "steps": []
+        },
+        {
+          "stage": "com.apple.dt.IDE.BuildLogSection",
+          "durationSeconds": 0.00030803680419921875,
+          "result": "succeeded",
+          "startTime": 1788160707.511,
+          "warnings": [],
+          "steps": []
+        },
+        {
+          "stage": "com.apple.dt.IDE.BuildLogSection",
+          "durationSeconds": 0.00028002262115478516,
+          "result": "succeeded",
+          "startTime": 1788160707.511,
+          "warnings": [],
+          "steps": []
+        },
+        {
+          "stage": "com.apple.dt.IDE.BuildLogSection",
+          "durationSeconds": 0.00023698806762695312,
+          "result": "succeeded",
+          "startTime": 1788160707.511,
+          "warnings": [],
+          "steps": []
+        },
+        {
+          "stage": "com.apple.dt.IDE.BuildLogSection",
+          "durationSeconds": 0.00007593631744384766,
+          "result": "succeeded",
+          "startTime": 1788160707.511,
+          "warnings": [],
+          "steps": []
+        },
+        {
+          "stage": "com.apple.dt.IDE.BuildLogSection",
+          "durationSeconds": 0.00011098384857177734,
+          "result": "succeeded",
+          "startTime": 1788160707.511,
+          "warnings": [],
+          "steps": []
+        },
+        {
+          "stage": "com.apple.dt.IDE.BuildLogSection",
+          "durationSeconds": 0.00007104873657226562,
+          "result": "succeeded",
+          "startTime": 1788160707.511,
+          "warnings": [],
+          "steps": []
+        },
+        {
+          "stage": "com.apple.dt.IDE.BuildLogSection",
+          "durationSeconds": 0.46833300590515137,
+          "result": "succeeded",
+          "startTime": 1788160707.512,
+          "warnings": [],
+          "steps": []
+        },
+        {
+          "stage": "com.apple.dt.IDE.BuildLogSection",
+          "durationSeconds": 0.00006794929504394531,
+          "result": "succeeded",
+          "startTime": 1788160707.512,
+          "warnings": [],
+          "steps": []
+        },
+        {
+          "stage": "com.apple.dt.IDE.BuildLogSection",
+          "durationSeconds": 0.1667419672012329,
+          "result": "succeeded",
+          "startTime": 1788160707.512,
+          "warnings": [],
+          "steps": []
+        }
+      ]
+    }
+  ]
+}

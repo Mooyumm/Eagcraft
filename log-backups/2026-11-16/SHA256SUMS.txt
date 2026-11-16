@@ -1,0 +1,2 @@
+885d32be6f02c28fadb2f450c3bd8b2719daf28a491a421e2e159160fd1bc924  Eagcraft-legacy-1.3-macOS-arm64.dmg
+0df411ffbe278b8d3fd9cab8ab85b75788e12a25f3d3edc58a69bbe39b013593  Eagcraft-source-preview.zip

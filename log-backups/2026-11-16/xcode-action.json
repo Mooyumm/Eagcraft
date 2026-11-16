@@ -1,0 +1,42 @@
+{
+  "stage": "Xcode.IDEActivityLogDomainType.LaunchLog",
+  "durationSeconds": 55.590285897254944,
+  "result": "succeeded",
+  "startTime": 1788160692.838,
+  "warnings": [],
+  "steps": [
+    {
+      "stage": "com.apple.dt.IDE.LogSection",
+      "durationSeconds": 40.36805593967438,
+      "result": "succeeded",
+      "startTime": 1788160708.028,
+      "warnings": [],
+      "steps": [
+        {
+          "stage": "com.apple.dt.IDE.LogSection",
+          "durationSeconds": 0.0002650022506713867,
+          "result": "succeeded",
+          "startTime": 1788160708.028,
+          "warnings": [],
+          "steps": []
+        },
+        {
+          "stage": "com.apple.dt.IDE.LogSection",
+          "durationSeconds": 0.05459094047546387,
+          "result": "succeeded",
+          "startTime": 1788160708.031,
+          "warnings": [],
+          "steps": []
+        },
+        {
+          "stage": "com.apple.dt.IDE.LogSection",
+          "durationSeconds": 40.36805593967438,
+          "result": "succeeded",
+          "startTime": 1788160708.147,
+          "warnings": [],
+          "steps": []
+        }
+      ]
+    }
+  ]
+}
