@@ -1502,6 +1502,9 @@ final class LibraryStore: ObservableObject {
 
     private func performExactDuplicateMigrationIfNeeded() {
         let marker = rootURL.appendingPathComponent(Self.exactDedupMigrationFilename)
+        // Existing libraries are monitored by LibrarySyncController after the UI opens.
+        // Re-reading every original here can block startup while iCloud hydrates files.
+        guard !fileManager.fileExists(atPath: marker.path) else { return }
         checkExactDuplicates()
         _ = fileManager.createFile(atPath: marker.path, contents: Data())
     }
@@ -1538,6 +1541,8 @@ final class LibraryStore: ObservableObject {
         try current.write(to: backup.appendingPathComponent(UUID().uuidString + ".json"), options: .atomic)
         try encoded.write(to: indexURL, options: .atomic)
         load()
+        // A sync snapshot can introduce duplicates even after the one-time migration.
+        checkExactDuplicates()
         saveRevision += 1
     }
 

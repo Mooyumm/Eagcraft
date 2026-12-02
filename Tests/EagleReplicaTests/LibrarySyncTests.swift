@@ -155,6 +155,19 @@ final class LibrarySyncTests: XCTestCase {
         XCTAssertEqual(AISettingsStore(defaults: defaults, readsKeychain: false).configuration.model, "my-custom-vision")
     }
 
+    func testMigratedLibraryDefersRepeatedDuplicateScanUntilAfterOpening() throws {
+        let root = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        defer { try? FileManager.default.removeItem(at: root) }
+        let store = try emptyStore(root)
+        _ = try store.importFile(at: source, folder: "A")
+        let duplicate = try store.importFile(at: source, folder: "B", allowDuplicate: true)
+        store.update(duplicate.id) { $0.keepDuplicate = nil }
+        let reopened = LibraryStore(rootURL: store.libraryURL)
+        XCTAssertEqual(reopened.items.count, 2, "Opening a migrated library must not synchronously rescan original files")
+        XCTAssertEqual(reopened.checkExactDuplicates(), 1, "Explicit/background duplicate handling remains available")
+        XCTAssertEqual(Set(reopened.items.first!.allFolders), ["A", "B"])
+    }
+
     func testDeletingKeptDuplicateNeverRemovesSharedOriginal() throws {
         let root = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
         defer { try? FileManager.default.removeItem(at: root) }
