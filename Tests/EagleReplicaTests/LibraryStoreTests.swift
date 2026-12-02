@@ -351,6 +351,8 @@ final class LibraryStoreTests: XCTestCase {
         XCTAssertTrue(text.contains("构图与景别"))
         XCTAssertTrue(text.contains("光线与色温"))
         XCTAssertTrue(text.contains("120–220 字"))
+        XCTAssertTrue(text.contains("标签整体侧重画风与构图"), "Custom prompts also receive the library's visual-reference emphasis")
+        XCTAssertTrue(text.contains("纯主体名词最多 1 个"))
         XCTAssertGreaterThanOrEqual(object["max_tokens"] as? Int ?? 0, 1_000)
     }
 

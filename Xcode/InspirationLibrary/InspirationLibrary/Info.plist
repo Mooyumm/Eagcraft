@@ -4,5 +4,17 @@
 <dict>
 	<key>SFSafariWebExtensionConverterVersion</key>
 	<string>26.6</string>
+	<key>SUAutomaticallyUpdate</key>
+	<false/>
+	<key>SUEnableAutomaticChecks</key>
+	<true/>
+	<key>SUFeedURL</key>
+	<string>https://raw.githubusercontent.com/Mooyumm/Eagcraft/main/updates/appcast.xml</string>
+	<key>SUPublicEDKey</key>
+	<string>ZmAaD9Xxd6Ej2jYQ1fgL9VqKVE/kTdJteMa+pgg2pSg=</string>
+	<key>SUScheduledCheckInterval</key>
+	<integer>86400</integer>
+	<key>SUVerifyUpdateBeforeExtraction</key>
+	<true/>
 </dict>
 </plist>

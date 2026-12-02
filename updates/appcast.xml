@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<rss version="2.0" xmlns:sparkle="http://www.andymatuschak.org/xml-namespaces/sparkle">
+  <channel>
+    <title>Eagcraft 软件更新</title>
+    <link>https://github.com/Mooyumm/Eagcraft</link>
+    <description>灵感库经过签名校验的应用更新</description>
+    <language>zh-cn</language>
+    <!-- Bootstrap feed. Add signed archives with scripts/prepare-update.sh.
+         The legacy 1.3 download predates Sparkle and must not be offered here. -->
+  </channel>
+</rss>

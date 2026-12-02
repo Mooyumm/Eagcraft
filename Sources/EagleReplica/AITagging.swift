@@ -58,7 +58,12 @@ final class AISettingsStore: ObservableObject {
     nonisolated private static let keychainAccount = "deepseek-api-key"
     static let defaultModel = "deepseek-v4-flash-vision-exp"
 
-    static let defaultPrompt = "分析这张视觉素材，仅返回适合素材管理的中文标签。优先描述主体、风格、色彩、构图、媒介和使用场景；标签简短、具体、互不重复，不要写解释。"
+    static let legacyDefaultPrompt = "分析这张视觉素材，仅返回适合素材管理的中文标签。优先描述主体、风格、色彩、构图、媒介和使用场景；标签简短、具体、互不重复，不要写解释。"
+    static let defaultPrompt = """
+    分析这张视觉素材，生成便于寻找画风与构图参考的中文标签。画风和构图是第一优先级，合计应占标签的大多数，并排列在最前面；有充分视觉依据时，两类都要涵盖。
+    画风描述具体的媒介、笔触、年代感或视觉语言（如胶片摄影、水彩晕染、木刻版画、极简编辑设计）；构图描述画面组织、主体位置、留白、景别或视角（如中心构图、非对称布局、大面积留白、对角线构图、俯拍特写）。这些只是描述维度，不是必须返回的标签。
+    剩余标签补充有辨识度的配色、光影、材质质感；人物、花朵、建筑等单纯主体名词最多 1 个，仅在检索有必要时使用，不添加泛泛的使用场景。只描述图片中可确认的特征，不猜艺术家、流派或年代；标签简短、具体、互不重复，不凑数，不写解释。
+    """
 
     init(defaults: UserDefaults = .standard, readsKeychain: Bool = true) {
         self.defaults = defaults
@@ -66,6 +71,10 @@ final class AISettingsStore: ObservableObject {
         let savedModel = defaults.string(forKey: Self.modelKey)
         if savedModel == nil || savedModel == "deepseek-v4-flash-vision" {
             defaults.set(Self.defaultModel, forKey: Self.modelKey)
+        }
+        let savedPrompt = defaults.string(forKey: Self.promptKey)?.trimmingCharacters(in: .whitespacesAndNewlines)
+        if savedPrompt == nil || savedPrompt == "" || savedPrompt == Self.legacyDefaultPrompt {
+            defaults.set(Self.defaultPrompt, forKey: Self.promptKey)
         }
         configuration = AIModelConfiguration(
             endpoint: defaults.string(forKey: Self.endpointKey) ?? "https://api.deepseek.com/chat/completions",
@@ -467,6 +476,7 @@ final class AITaggingService: ObservableObject {
         }
         let instruction = """
         \(configuration.prompt) 最多返回 \(configuration.maximumTags) 个标签。
+        标签整体侧重画风与构图：优先提炼有视觉依据的风格语言和画面组织方式，二者合计占大多数并排在前面；配色、光影、质感作为补充，纯主体名词最多 1 个。不凑数，不凭空推测画派或艺术家。
         同时生成一段可直接用于图像生成模型的中文提示词，用来复现这张图片。要求具体、可执行，按下面的顺序把画面信息串成一段：
         主体与关键细节（人物或物件的具体特征，例如服装、发型、材质、道具、纹理）→ 主体的动作或状态 → 环境与背景 → 构图与景别（全景/中景/特写、主体位置、留白）→ 镜头与视角（视角高度、焦段感、景深）→ 光线与色温（光源方向、软硬、时间）→ 色调与影调（主色、对比度、饱和度）→ 材质与质感 → 风格与媒介（摄影、插画、三维、拼贴等具体风格）→ 氛围与情绪 → 后期倾向。
         提示词长度 120–220 字，用逗号分隔的短语写成一整段，不要分点、不要换行、不要写分析过程，不要包含“这张图片”“画面中”等说明性前缀，也不要出现可识别的品牌名或版权角色名。

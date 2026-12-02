@@ -159,6 +159,7 @@ final class DragCoordinator: ObservableObject {
             return
         }
         guard type == "imageDragStarted",
+              CollectorImportCoordinator.shared.canBeginCollection,
               Self.shouldAcceptBrowserDrag(
                 message,
                 frontmostBundleIdentifier: NSWorkspace.shared.frontmostApplication?.bundleIdentifier,
@@ -293,7 +294,7 @@ final class DragCoordinator: ObservableObject {
         autoScrollDirection = 0
     }
 
-    private func cancelActiveBrowserDrag() {
+    fileprivate func cancelActiveBrowserDrag() {
         guard activeSessionID != nil else { return }
         BrowserPayloadCache.shared.remove(sessionID: activeSessionID)
         activeSessionID = nil
@@ -353,6 +354,7 @@ final class CollectorImportCoordinator: ObservableObject {
         case duplicate(title: String, destination: String)
         case duplicateReview(existingID: UUID, incomingName: String, similarityPercent: Int)
         case namingFolder(title: String)
+        case choosingFolder(title: String)
         case failure(message: String)
     }
 
@@ -373,14 +375,56 @@ final class CollectorImportCoordinator: ObservableObject {
     @Published private(set) var duplicateIncomingImage: NSImage?
     @Published private(set) var folderNameError: String?
 
-    init(store: LibraryStore) { self.store = store }
+    private let presentsPanel: Bool
+    private var panel: CollectorPanelController? { presentsPanel ? .shared : nil }
+
+    init(store: LibraryStore, presentsPanel: Bool = true) {
+        self.store = store
+        self.presentsPanel = presentsPanel
+    }
 
     var canRetry: Bool { retryAction != nil }
+    var canBeginCollection: Bool {
+        switch phase {
+        case .waiting, .success, .addedToFolder, .duplicate: true
+        default: false
+        }
+    }
     private var keepsPanelVisible: Bool {
         switch phase {
         case .waiting: false
-        case .importing, .success, .addedToFolder, .duplicate, .duplicateReview, .namingFolder, .failure: true
+        case .importing, .success, .addedToFolder, .duplicate, .duplicateReview, .namingFolder, .choosingFolder, .failure: true
         }
+    }
+
+    @discardableResult
+    func beginBrowserCollection(_ request: BrowserCollectionRequest) -> Bool {
+        guard canBeginCollection else { return false }
+        if presentsPanel { DragCoordinator.shared.cancelActiveBrowserDrag() }
+        retryAction = nil
+        panel?.showNearMouse()
+        if request.chooseFolder {
+            pendingFolderMetadata = request.metadata
+            phase = .choosingFolder(title: displayTitle(for: request.metadata))
+            panel?.beginFolderNaming()
+        } else {
+            importRemote(request.metadata, folder: "")
+        }
+        return true
+    }
+
+    func chooseFolder(_ folder: String) {
+        guard case .choosingFolder = phase,
+              let metadata = pendingFolderMetadata else { return }
+        guard store.folders.contains(folder) else { return }
+        pendingFolderMetadata = nil
+        panel?.endFolderNaming()
+        importRemote(metadata, folder: folder)
+    }
+
+    func createFolderForPendingImage() {
+        guard case .choosingFolder = phase, let metadata = pendingFolderMetadata else { return }
+        requestNewFolder(for: metadata)
     }
 
     func prepareForDrag(_ metadata: WebImageMetadata) {
@@ -390,18 +434,18 @@ final class CollectorImportCoordinator: ObservableObject {
     }
 
     func handleMouseUp() {
-        if !keepsPanelVisible { CollectorPanelController.shared.hide(after: 0.65) }
+        if !keepsPanelVisible { panel?.hide(after: 0.65) }
     }
 
     func handleDragEnded() {
-        if !keepsPanelVisible { CollectorPanelController.shared.hide(after: 0.65) }
+        if !keepsPanelVisible { panel?.hide(after: 0.65) }
     }
 
     func importRemote(_ metadata: WebImageMetadata, folder: String) {
-        CollectorPanelController.shared.cancelScheduledHide()
+        panel?.cancelScheduledHide()
         if let sessionID = metadata.sessionID, completedSessionIDs.contains(sessionID) {
             phase = .success(title: displayTitle(for: metadata), destination: destinationName(folder))
-            CollectorPanelController.shared.hide(after: 1.2)
+            panel?.hide(after: 1.2)
             return
         }
         let retryMetadata = metadata
@@ -440,7 +484,7 @@ final class CollectorImportCoordinator: ObservableObject {
     }
 
     func importFiles(_ urls: [URL], folder: String, metadata: WebImageMetadata?, removeAfterImport: Bool = false) {
-        CollectorPanelController.shared.cancelScheduledHide()
+        panel?.cancelScheduledHide()
         guard !urls.isEmpty else { return }
         if showAlreadyImportedIfNeeded(metadata, folder: folder) {
             if removeAfterImport { urls.forEach { try? FileManager.default.removeItem(at: $0) } }
@@ -466,7 +510,7 @@ final class CollectorImportCoordinator: ObservableObject {
     }
 
     func importImageData(_ data: Data, folder: String, metadata: WebImageMetadata?) {
-        CollectorPanelController.shared.cancelScheduledHide()
+        panel?.cancelScheduledHide()
         if showAlreadyImportedIfNeeded(metadata, folder: folder) { return }
         let retryData = data
         retryAction = { [weak self] in self?.importImageData(retryData, folder: folder, metadata: metadata) }
@@ -481,7 +525,7 @@ final class CollectorImportCoordinator: ObservableObject {
     }
 
     func beginReceivingPromise(folder: String, metadata: WebImageMetadata?) {
-        CollectorPanelController.shared.cancelScheduledHide()
+        panel?.cancelScheduledHide()
         if showAlreadyImportedIfNeeded(metadata, folder: folder) { return }
         retryAction = nil
         phase = .importing(title: metadata.map(displayTitle) ?? "正在接收网页图片", destination: destinationName(folder))
@@ -516,7 +560,7 @@ final class CollectorImportCoordinator: ObservableObject {
             }
             pendingDuplicate = nil
             duplicateIncomingImage = nil
-            CollectorPanelController.shared.endDuplicateReview()
+            panel?.endDuplicateReview()
             finish(result: result, folder: pending.folder, sessionID: pending.metadata?.sessionID)
         } catch {
             fail(error)
@@ -524,12 +568,12 @@ final class CollectorImportCoordinator: ObservableObject {
     }
 
     func requestNewFolder(for metadata: WebImageMetadata) {
-        CollectorPanelController.shared.cancelScheduledHide()
+        panel?.cancelScheduledHide()
         pendingFolderMetadata = metadata
         folderNameError = nil
         retryAction = nil
         phase = .namingFolder(title: displayTitle(for: metadata))
-        CollectorPanelController.shared.beginFolderNaming()
+        panel?.beginFolderNaming()
     }
 
     func confirmNewFolder(named proposedName: String) {
@@ -549,7 +593,7 @@ final class CollectorImportCoordinator: ObservableObject {
         pendingFolderMetadata = nil
         folderNameError = nil
         let folder = store.addFolder(named: name)
-        CollectorPanelController.shared.endFolderNaming()
+        panel?.endFolderNaming()
         importRemote(metadata, folder: folder)
     }
 
@@ -559,18 +603,19 @@ final class CollectorImportCoordinator: ObservableObject {
         folderNameError = nil
         retryAction = nil
         phase = .waiting
-        CollectorPanelController.shared.endFolderNaming()
-        CollectorPanelController.shared.hideImmediately()
+        panel?.endFolderNaming()
+        panel?.hideImmediately()
     }
 
     func dismiss() {
+        BrowserPayloadCache.shared.remove(sessionID: pendingFolderMetadata?.sessionID)
         pendingFolderMetadata = nil
         folderNameError = nil
         retryAction = nil
         pendingDuplicate = nil
         duplicateIncomingImage = nil
         phase = .waiting
-        CollectorPanelController.shared.hideImmediately()
+        panel?.hideImmediately()
     }
 
     private func reviewOrImport(
@@ -594,7 +639,7 @@ final class CollectorImportCoordinator: ObservableObject {
                 incomingName: metadata.map(displayTitle) ?? "新加入的图片",
                 similarityPercent: percent
             )
-            CollectorPanelController.shared.beginDuplicateReview()
+            panel?.beginDuplicateReview()
             return
         }
         let result = try store.importImageDataResult(
@@ -621,11 +666,12 @@ final class CollectorImportCoordinator: ObservableObject {
         case .alreadyInFolder:
             phase = .duplicate(title: result.item.name, destination: destinationName(folder))
         }
-        CollectorPanelController.shared.hide(after: result.disposition == .alreadyInFolder ? 2.0 : 1.45)
+        panel?.hide(after: result.disposition == .alreadyInFolder ? 2.0 : 1.45)
     }
 
     private func fail(_ error: Error) {
         phase = .failure(message: (error as? LocalizedError)?.errorDescription ?? error.localizedDescription)
+        panel?.beginDuplicateReview()
         NSSound.beep()
     }
 
@@ -639,7 +685,7 @@ final class CollectorImportCoordinator: ObservableObject {
     private func showAlreadyImportedIfNeeded(_ metadata: WebImageMetadata?, folder: String) -> Bool {
         guard let sessionID = metadata?.sessionID, completedSessionIDs.contains(sessionID) else { return false }
         phase = .duplicate(title: metadata.map(displayTitle) ?? "网页图片", destination: destinationName(folder))
-        CollectorPanelController.shared.hide(after: 1.2)
+        panel?.hide(after: 1.2)
         return true
     }
 
@@ -830,6 +876,8 @@ final class CollectorPanelController {
 
     func hideImmediately() {
         hideWorkItem?.cancel()
+        (panel as? CollectorNonactivatingPanel)?.acceptsKeyboardInput = false
+        panel.resignKey()
         panel.alphaValue = 0
         panel.ignoresMouseEvents = true
     }
@@ -898,6 +946,8 @@ private struct CollectorPanelView: View {
                 )
             case .namingFolder(let title):
                 FolderNamingView(title: title, importer: importer)
+            case .choosingFolder(let title):
+                folderSelectionView(title: title)
             case .failure(let message):
                 failureView(message)
             }
@@ -906,6 +956,46 @@ private struct CollectorPanelView: View {
         .background(.ultraThickMaterial)
         .clipShape(RoundedRectangle(cornerRadius: 13, style: .continuous))
         .overlay(RoundedRectangle(cornerRadius: 13).stroke(Color.white.opacity(0.7), lineWidth: 1))
+    }
+
+    private func folderSelectionView(title: String) -> some View {
+        VStack(alignment: .leading, spacing: 10) {
+            HStack {
+                Label("添加到指定文件夹", systemImage: "folder")
+                    .font(.system(size: 14, weight: .semibold))
+                Spacer()
+                Button("取消") { importer.dismiss() }.keyboardShortcut(.cancelAction)
+            }
+            Text(title).font(.system(size: 12)).foregroundStyle(.secondary).lineLimit(1)
+            Divider()
+            ScrollView {
+                LazyVStack(spacing: 2) {
+                    ForEach(store.foldersByUsage, id: \.self) { folder in
+                        Button { importer.chooseFolder(folder) } label: {
+                            HStack {
+                                Image(systemName: "folder")
+                                Text(folder).lineLimit(2)
+                                Spacer()
+                                Image(systemName: "arrow.down.to.line").foregroundStyle(.secondary)
+                            }
+                            .padding(.horizontal, 10).padding(.vertical, 8)
+                            .frame(maxWidth: .infinity, alignment: .leading)
+                            .contentShape(Rectangle())
+                        }
+                        .buttonStyle(.plain)
+                        .help("添加到 \(folder)")
+                    }
+                    if store.folders.isEmpty {
+                        Text("还没有文件夹，可以在下方新建。")
+                            .font(.system(size: 12)).foregroundStyle(.secondary).padding()
+                    }
+                }
+            }
+            Divider()
+            Button("新建文件夹并添加…") { importer.createFolderForPendingImage() }
+                .buttonStyle(.borderless)
+        }
+        .padding(16)
     }
 
     private func duplicateReviewView(existingID: UUID, incomingName: String, similarityPercent: Int) -> some View {

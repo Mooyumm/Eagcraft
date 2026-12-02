@@ -22,6 +22,8 @@ class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation, NSWind
         NSWindow.allowsAutomaticWindowTabbing = false
         DragCoordinator.shared.startMonitoring()
         BrowserBridgeServer.shared.start()
+        _ = AppUpdateController.shared
+        installUpdateMenu()
 
         if ProcessInfo.processInfo.arguments.contains("--show-collector") {
             DispatchQueue.main.asyncAfter(deadline: .now() + 0.35) {
@@ -85,6 +87,15 @@ class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation, NSWind
 
     @objc private func openSafariExtensionSettings() {
         SafariExtensionStatusController.shared.installOrManageExtension()
+    }
+
+    @objc private func checkForUpdates() {
+        AppUpdateController.shared.checkForUpdates()
+    }
+
+    private func installUpdateMenu() {
+        guard let menu = NSApp.mainMenu?.items.first?.submenu else { return }
+        menu.insertItem(commandItem("检查更新…", action: #selector(checkForUpdates), key: "", modifiers: []), at: min(1, menu.items.count))
     }
 
     private func installLibraryMenu() {
@@ -152,6 +163,7 @@ class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation, NSWind
     }
 
     func validateMenuItem(_ menuItem: NSMenuItem) -> Bool {
+        if menuItem.action == #selector(checkForUpdates) { return AppUpdateController.shared.canCheck }
         if menuItem.action == #selector(previewSelection), NSApp.keyWindow?.firstResponder is NSTextView { return false }
         if menuItem.action == #selector(toggleFullScreen) {
             let window = NSApp.keyWindow ?? NSApp.mainWindow

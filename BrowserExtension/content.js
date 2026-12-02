@@ -1,6 +1,8 @@
 (() => {
   const extensionAPI = globalThis.browser ?? globalThis.chrome;
   let activeSessionID = null;
+  let contextImage = null;
+  let errorToast = null;
 
   const firstURLFromSrcset = (srcset) => {
     if (!srcset) return "";
@@ -63,6 +65,63 @@
       cursorScreenY: 0
     };
   };
+
+  const contextImageAtPoint = (event) => {
+    const containsPoint = (element) => {
+      const rect = element.getBoundingClientRect();
+      return rect.width > 0 && rect.height > 0
+        && event.clientX >= rect.left && event.clientX < rect.right
+        && event.clientY >= rect.top && event.clientY < rect.bottom;
+    };
+    // Bound the search to the clicked card and require the image to actually
+    // cover the click. A text link beside a thumbnail must not collect it.
+    let element = event.target instanceof Element ? event.target : null;
+    for (let depth = 0; element && element !== document.body && depth < 6; depth += 1, element = element.parentElement) {
+      const candidates = element.matches("img") ? [element] : element.querySelectorAll("img");
+      for (const candidate of candidates) {
+        if (containsPoint(candidate)) return imageMetadata(candidate);
+      }
+    }
+    for (const candidate of document.elementsFromPoint(event.clientX, event.clientY)) {
+      if (!containsPoint(candidate)) continue;
+      // Only consider a real image or an element with its own CSS background,
+      // never an arbitrary image elsewhere inside a page-sized container.
+      if (candidate.matches("img") || /url\(/.test(getComputedStyle(candidate).backgroundImage || "")) {
+        const metadata = imageMetadata(candidate);
+        if (metadata) return metadata;
+      }
+    }
+    return null;
+  };
+
+  document.addEventListener("contextmenu", (event) => {
+    contextImage = contextImageAtPoint(event);
+    if (contextImage) contextImage.linkURL = event.target.closest?.("a[href]")?.href;
+  }, true);
+
+  extensionAPI.runtime.onMessage.addListener((message, _sender, sendResponse) => {
+    if (message?.type === "getContextImage") {
+      const matches = contextImage && Date.now() - contextImage.timestamp < 300_000
+        && (!message.sourceURL || message.sourceURL === location.href)
+        && (message.imageURL ? contextImage.imageURL === message.imageURL
+          : message.linkURL && contextImage.linkURL === message.linkURL);
+      sendResponse(matches ? contextImage : null);
+    } else if (message?.type === "collectionError") {
+      errorToast?.remove();
+      const host = document.createElement("div");
+      host.style.cssText = "position:fixed;right:20px;top:20px;z-index:2147483647";
+      const shadow = host.attachShadow({ mode: "closed" });
+      const notice = document.createElement("div");
+      notice.setAttribute("role", "alert");
+      notice.style.cssText = "max-width:340px;padding:16px 20px;background:#fff;color:#252525;border:1px solid #ddd;border-radius:10px;box-shadow:0 4px 24px #0003;font:14px/1.6 system-ui";
+      notice.textContent = message.message;
+      shadow.append(notice);
+      (document.body || document.documentElement).append(host);
+      errorToast = host;
+      setTimeout(() => host.remove(), 8000);
+      sendResponse({ ok: true });
+    }
+  });
 
   document.addEventListener("dragstart", (event) => {
     const metadata = imageMetadata(event.target);

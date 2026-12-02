@@ -4092,6 +4092,7 @@ private struct AISettingsView: View {
         case ai = "AI 素材识别"
         case cloud = "iCloud 同步"
         case duplicates = "重复素材"
+        case updates = "软件更新"
         case guide = "新手教程"
 
         var id: String { rawValue }
@@ -4102,6 +4103,7 @@ private struct AISettingsView: View {
             case .ai: "sparkles"
             case .cloud: "icloud"
             case .duplicates: "doc.on.doc"
+            case .updates: "arrow.triangle.2.circlepath"
             case .guide: "book"
             }
         }
@@ -4112,6 +4114,7 @@ private struct AISettingsView: View {
             case .ai: "模型与标签"
             case .cloud: "多台 Mac 共享"
             case .duplicates: "监测与合并"
+            case .updates: "检查与自动更新"
             case .guide: "入门与连接 AI"
             }
         }
@@ -4216,6 +4219,7 @@ private struct AISettingsView: View {
                     case .ai: aiSettings
                     case .cloud: LibraryCloudSettingsView()
                     case .duplicates: duplicateSettings
+                    case .updates: SoftwareUpdateSettingsView()
                     case .guide:
                         VStack(alignment: .leading, spacing: 16) {
                             Text("新手教程").font(.title2)
@@ -4243,7 +4247,9 @@ private struct AISettingsView: View {
                     }
                     .disabled(isTesting)
                 }
-                Button("保存") { saveAndDismiss() }
+                Button(selectedPane == .updates ? "完成" : "保存") {
+                    if selectedPane == .updates { dismiss() } else { saveAndDismiss() }
+                }
                     .buttonStyle(.borderedProminent)
             }
             .padding(.horizontal, 20)
@@ -4358,11 +4364,13 @@ private struct AISettingsView: View {
                 }
                 VStack(alignment: .leading, spacing: 7) {
                     Text("标签提示词").font(.system(size: 12, weight: .medium))
+                    Text("默认侧重画风与构图，配色、光影、质感为补充。已生成的标签保持原样；重新识别时使用新规则。")
+                        .font(.system(size: 10.5)).foregroundStyle(Color.eagleSecondary)
                     TextEditor(text: $prompt)
                         .font(.system(size: 12))
                         .scrollContentBackground(.hidden)
                         .padding(9)
-                        .frame(height: 92)
+                        .frame(height: 132)
                         .background(Color.eagleField, in: RoundedRectangle(cornerRadius: 7))
                 }
                 HStack(alignment: .top, spacing: 8) {
@@ -4439,6 +4447,8 @@ private struct AISettingsView: View {
             automaticTaggingEnabled = true
         case .cloud, .duplicates, .guide:
             break
+        case .updates:
+            AppUpdateController.shared.restoreDefaults()
         }
     }
 

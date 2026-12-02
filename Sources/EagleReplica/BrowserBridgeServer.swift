@@ -2,6 +2,36 @@ import Combine
 import Foundation
 import Network
 
+struct BrowserCollectionRequest {
+    let metadata: WebImageMetadata
+    let chooseFolder: Bool
+
+    init?(message: [String: Any], now: Date = .now) {
+        guard message["type"] as? String == "collectImage",
+              let imageString = message["imageURL"] as? String,
+              let imageURL = URL(string: imageString),
+              ["http", "https"].contains(imageURL.scheme?.lowercased() ?? ""),
+              imageURL.host != nil,
+              let sessionID = message["sessionID"] as? String,
+              !sessionID.isEmpty, sessionID.count <= 128,
+              let chooseFolder = message["chooseFolder"] as? Bool,
+              let timestamp = (message["timestamp"] as? NSNumber)?.doubleValue,
+              timestamp.isFinite,
+              (-2_000...10_000).contains(now.timeIntervalSince1970 * 1000 - timestamp) else { return nil }
+        self.chooseFolder = chooseFolder
+        metadata = WebImageMetadata(
+            imageURL: imageString,
+            sourceURL: message["sourceURL"] as? String,
+            pageTitle: message["pageTitle"] as? String,
+            suggestedName: message["suggestedName"] as? String,
+            width: (message["width"] as? NSNumber)?.intValue,
+            height: (message["height"] as? NSNumber)?.intValue,
+            sessionID: sessionID,
+            timestamp: timestamp
+        )
+    }
+}
+
 @MainActor
 final class BrowserBridgeServer: ObservableObject {
     nonisolated static let extensionRequestToken = "inspiration-library-safari-extension-v1"
@@ -161,6 +191,21 @@ final class BrowserBridgeServer: ObservableObject {
               let object = try? JSONSerialization.jsonObject(with: body),
               let message = object as? [String: Any] else {
             finish(connection, status: "400 Bad Request")
+            return
+        }
+
+        if httpPath(from: request) == "/collect" {
+            guard let collection = BrowserCollectionRequest(message: message) else {
+                finish(connection, status: "400 Bad Request")
+                return
+            }
+            var accepted = false
+            DispatchQueue.main.sync {
+                MainActor.assumeIsolated {
+                    accepted = CollectorImportCoordinator.shared.beginBrowserCollection(collection)
+                }
+            }
+            finish(connection, status: accepted ? "200 OK" : "409 Conflict")
             return
         }
 
