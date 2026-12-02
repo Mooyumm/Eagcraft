@@ -2788,6 +2788,8 @@ private struct AssetInspector: View {
                 .help("打开来源网页")
             }.padding(.horizontal, 16).padding(.top, 8)
             Divider().overlay(Color.eagleLine).padding(16)
+            aiTagsSection
+            Divider().overlay(Color.eagleLine).padding(16)
             Text("人工标签").font(.system(size: 12)).foregroundStyle(Color.eagleSecondary).padding(.horizontal, 16)
             TagEditor(store: store, item: item, draft: $newTag).padding(.horizontal, 16).padding(.top, 8)
             Divider().overlay(Color.eagleLine).padding(16)
@@ -2837,7 +2839,6 @@ private struct AssetInspector: View {
             }
             .menuStyle(.borderlessButton).padding(.horizontal, 16).padding(.top, 8)
             Divider().overlay(Color.eagleLine).padding(16)
-            aiTagsSection
             aiChatEntry
             Divider().overlay(Color.eagleLine).padding(.horizontal, 16).padding(.vertical, 12)
             aiPromptSection
