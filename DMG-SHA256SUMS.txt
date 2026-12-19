@@ -1,0 +1,2 @@
+25c5a6ff859ef0b9604adab8050637369ae76989ae8d9a000868c69d759bb1af  Eagcraft-1.2-build3-macOS-arm64.dmg
+830810ed3bc27ef2de2d9bc56bfdf163c17811e54bd9d8c0817cb7078181827b  Eagcraft-1.2-build3-tutorial-macOS-arm64.dmg
