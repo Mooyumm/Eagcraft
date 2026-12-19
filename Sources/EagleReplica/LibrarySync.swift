@@ -51,7 +51,7 @@ nonisolated enum LibrarySyncCodec {
                 result[collection + "/" + token(name)] = try encode(name)
             }
         }
-        for collection in ["items", "smartFolders", "folderDetails"] {
+        for collection in ["items", "smartFolders", "folderDetails", "colorPairFeedback"] {
             for object in index[collection] as? [[String: Any]] ?? [] {
                 guard let id = object[collection == "folderDetails" ? "name" : "id"] as? String else { continue }
                 let prefix = collection + "/" + token(id) + "/"
@@ -82,7 +82,7 @@ nonisolated enum LibrarySyncCodec {
             let order = try values[collection + "Order"].map { try JSONSerialization.jsonObject(with: $0) as? [String] ?? [] } ?? []
             index[collection] = order.filter { names.contains($0) } + names.filter { !order.contains($0) }
         }
-        for collection in ["items", "smartFolders", "folderDetails"] {
+        for collection in ["items", "smartFolders", "folderDetails", "colorPairFeedback"] {
             let roots = values.keys.filter { $0.hasPrefix(collection + "/") && $0.hasSuffix("/exists") }.sorted()
             var objects: [[String: Any]] = []
             for root in roots {
@@ -97,7 +97,8 @@ nonisolated enum LibrarySyncCodec {
                 }
                 if !chat.isEmpty {
                     object["aiChatMessages"] = chat.sorted {
-                        ($0["createdAt"] as? String ?? "") < ($1["createdAt"] as? String ?? "")
+                        ($0["createdAt"] as? String ?? "", $0["id"] as? String ?? "") <
+                        ($1["createdAt"] as? String ?? "", $1["id"] as? String ?? "")
                     }
                 }
                 objects.append(object)
@@ -128,6 +129,8 @@ nonisolated enum LibrarySyncDisk {
     struct Result: Sendable {
         var state: LibrarySyncState
         var index: Data
+        var conflict: Bool
+        var needsApply: Bool
     }
 
     static func read(_ url: URL) throws -> Data {
@@ -182,6 +185,8 @@ nonisolated enum LibrarySyncDisk {
         let local = try LibrarySyncCodec.flatten(LibrarySyncCodec.encode(index))
         var state = previous
         state.record(local, comparedTo: baseline, writer: writer)
+        let candidate = state
+        var conflict = false
         let deviceURLs = try fm.contentsOfDirectory(at: devices, includingPropertiesForKeys: nil)
         for url in deviceURLs {
             if url.pathExtension == "icloud" {
@@ -192,16 +197,32 @@ nonisolated enum LibrarySyncDisk {
             guard url.pathExtension == "json" else { continue }
             let remote = try JSONDecoder().decode(LibrarySyncState.self, from: read(url))
             guard remote.schema == 1 else { throw LibrarySyncError.unsupportedVersion }
+            if !baseline.isEmpty {
+                // Protect both directions of a concurrent same-field edit.
+                conflict = conflict || remote.entries.contains { key, entry in
+                    guard let mine = candidate.entries[key], mine != previous.entries[key],
+                          mine.value != entry.value else { return false }
+                    guard let old = previous.entries[key] else { return true }
+                    return entry.revision > old.revision || (entry.revision == old.revision && entry.writer > old.writer)
+                }
+            }
             state.merge(remote)
             // iCloud may preserve a version from an interrupted write. Include
             // its records as well rather than silently discarding those edits.
-            for conflict in NSFileVersion.unresolvedConflictVersionsOfItem(at: url) ?? [] {
-                let version = try JSONDecoder().decode(LibrarySyncState.self, from: read(conflict.url))
+            for fileVersion in NSFileVersion.unresolvedConflictVersionsOfItem(at: url) ?? [] {
+                conflict = true
+                let version = try JSONDecoder().decode(LibrarySyncState.self, from: read(fileVersion.url))
                 guard version.schema == 1 else { throw LibrarySyncError.unsupportedVersion }
                 state.merge(version)
             }
         }
-        let merged = try LibrarySyncCodec.expand(state.values)
+        // Compare values on the wire before expanding unordered maps into
+        // arrays. A no-op must not rewrite either the index or the cache.
+        // A folder may exist without being in the last writer's order list.
+        // The cached expanded baseline accounts for those implicit members.
+        let unchanged = state == previous && local == baseline
+        let needsApply = !unchanged && state.values != local
+        let merged = try needsApply ? LibrarySyncCodec.expand(state.values) : LibrarySyncCodec.encode(index)
         let object = try JSONSerialization.jsonObject(with: merged) as! [String: Any]
         let localAssets = localRoot.appendingPathComponent("assets")
         for item in object["items"] as? [[String: Any]] ?? [] {
@@ -222,7 +243,7 @@ nonisolated enum LibrarySyncDisk {
         let ownURL = devices.appendingPathComponent(writer + ".json")
         let published = try? JSONDecoder().decode(LibrarySyncState.self, from: read(ownURL))
         if published != state { try write(JSONEncoder().encode(state), to: ownURL) }
-        return Result(state: state, index: merged)
+        return Result(state: state, index: merged, conflict: conflict, needsApply: needsApply)
     }
 }
 
@@ -237,6 +258,7 @@ final class LibrarySyncController: ObservableObject {
     private weak var store: LibraryStore?
     private var timer: Timer?
     private var saveObserver: NSObjectProtocol?
+    private var generation = 0
     private var pending: Task<Void, Never>?
     private var state = LibrarySyncState()
     private var baseline: [String: Data] = [:]
@@ -259,6 +281,8 @@ final class LibrarySyncController: ObservableObject {
 
     func start(store: LibraryStore) {
         if self.store === store, timer != nil { return }
+        timer?.invalidate()
+        if let saveObserver { NotificationCenter.default.removeObserver(saveObserver) }
         self.store = store
         restoreConnection()
         saveObserver = NotificationCenter.default.addObserver(forName: .libraryDidSave, object: store, queue: .main) { [weak self] _ in
@@ -274,11 +298,11 @@ final class LibrarySyncController: ObservableObject {
     }
 
     private func checkDuplicatesInBackground() {
-        guard !scanningDuplicates, Date().timeIntervalSince(lastDuplicateCheck) > 60, let store else { return }
+        guard !scanningDuplicates, Date().timeIntervalSince(lastDuplicateCheck) > 60, let store, !store.indexUnavailable else { return }
         scanningDuplicates = true
         let root = store.libraryURL
         let revision = store.saveRevision
-        let files = store.items.filter { $0.keepDuplicate != true }.compactMap { item in store.imageURL(for: item).map { (item.id, $0) } }
+        let files = store.items.filter { $0.keepDuplicate != true }.compactMap { item in store.imageCandidates(for: item).first.map { (item.id, $0) } }
         Task {
             let groups = await duplicateMonitor.scan(files)
             if store.libraryURL == root, store.saveRevision == revision {
@@ -296,6 +320,9 @@ final class LibrarySyncController: ObservableObject {
     private var cacheURL: URL? { store?.libraryURL.appendingPathComponent(".icloud-state") }
 
     private func restoreConnection() {
+        generation += 1
+        pending?.cancel()
+        pending = nil
         scopedURL?.stopAccessingSecurityScopedResource()
         scopedURL = nil
         cloudURL = nil
@@ -306,15 +333,35 @@ final class LibrarySyncController: ObservableObject {
         status = "尚未连接共享库"
         guard let configurationURL, let bookmark = try? Data(contentsOf: configurationURL) else { return }
         do {
+            let cache = cacheURL.flatMap { try? Data(contentsOf: $0) }.flatMap { try? JSONDecoder().decode(Cache.self, from: $0) }
             var stale = false
-            let url = try URL(resolvingBookmarkData: bookmark, options: [.withSecurityScope], bookmarkDataIsStale: &stale)
-            _ = url.startAccessingSecurityScopedResource()
-            scopedURL = url
+            let url: URL
+            do {
+                url = try URL(resolvingBookmarkData: bookmark, options: [.withSecurityScope, .withoutUI], bookmarkDataIsStale: &stale)
+                if url.startAccessingSecurityScopedResource() { scopedURL = url }
+            } catch {
+                // A local ad-hoc build can have a different signing identity.
+                // Reuse an ordinary bookmark only for the previously paired
+                // iCloud directory, with no new path, mount or permission prompt.
+                let resolved = try URL(resolvingBookmarkData: bookmark, options: [.withoutUI, .withoutMounting],
+                                       bookmarkDataIsStale: &stale)
+                let drive = FileManager.default.homeDirectoryForCurrentUser
+                    .appendingPathComponent("Library/Mobile Documents/com~apple~CloudDocs").resolvingSymlinksInPath()
+                guard !stale, let cache, resolved.path == cache.cloudPath,
+                      resolved.resolvingSymlinksInPath().path.hasPrefix(drive.path + "/"),
+                      resolved.resolvingSymlinksInPath() != store?.libraryURL.resolvingSymlinksInPath(),
+                      ["devices", "assets"].allSatisfy({ name in
+                          let child = resolved.appendingPathComponent(name)
+                          return (try? child.resourceValues(forKeys: [.isDirectoryKey]).isDirectory) == true &&
+                              child.resolvingSymlinksInPath().path == child.path
+                      }) else { throw error }
+                url = resolved
+            }
             cloudURL = url
             isEnabled = true
-            if let cacheURL, let data = try? Data(contentsOf: cacheURL),
-               let cache = try? JSONDecoder().decode(Cache.self, from: data), cache.cloudPath == url.path {
-                state = cache.state; baseline = cache.baseline
+            if let cache, cache.cloudPath == url.path {
+                state = cache.state
+                baseline = cache.baseline
             }
             status = "等待同步"
         } catch { status = "共享文件夹不可用，请重新选择：\(error.localizedDescription)" }
@@ -366,6 +413,7 @@ final class LibrarySyncController: ObservableObject {
     }
 
     private func schedule() {
+        guard isEnabled else { return }
         pending?.cancel()
         pending = Task { [weak self] in
             do { try await Task.sleep(for: .seconds(2)) } catch { return }
@@ -374,7 +422,10 @@ final class LibrarySyncController: ObservableObject {
     }
 
     func syncNow() {
-        guard isEnabled, !isSyncing, let store, let cloudURL else { return }
+        guard isEnabled, !isSyncing, let store, !store.indexUnavailable, let cloudURL else { return }
+        pending?.cancel()
+        pending = nil
+        let connection = generation
         let root = store.libraryURL
         let revision = store.saveRevision
         let previous = state
@@ -382,6 +433,10 @@ final class LibrarySyncController: ObservableObject {
         let writer = writer
         let data: Data
         do { data = try store.syncSnapshot() } catch { status = error.localizedDescription; return }
+        guard Set(store.items.map(\.id)).count == store.items.count else {
+            status = "资源库中存在重复的素材 ID，已暂停同步"
+            return
+        }
         let assets = Dictionary(uniqueKeysWithValues: store.items.compactMap { item in
             store.imageURL(for: item).map { (item.id.uuidString, $0) }
         })
@@ -393,22 +448,25 @@ final class LibrarySyncController: ObservableObject {
                     try LibrarySyncDisk.exchange(indexData: data, assetURLs: assets, localRoot: root,
                         cloudRoot: cloudURL, writer: writer, previous: previous, baseline: baseline)
                 }.value
-                guard store.libraryURL == root else { isSyncing = false; schedule(); return }
+                guard connection == generation, self.store === store, store.libraryURL == root else { isSyncing = false; schedule(); return }
                 guard store.saveRevision == revision else {
                     isSyncing = false; status = "有新的本地修改，继续同步…"; schedule(); return
                 }
                 // Backup and validate before replacing the local index.
-                try store.applySyncSnapshot(result.index)
-                state = result.state
-                self.baseline = try LibrarySyncCodec.flatten(result.index)
-                if let cacheURL {
-                    try JSONEncoder().encode(Cache(state: state, baseline: self.baseline, cloudPath: cloudURL.path))
+                if result.needsApply {
+                    try store.applySyncSnapshot(result.index, conflict: result.conflict)
+                }
+                if let cacheURL, result.state != previous || !FileManager.default.fileExists(atPath: cacheURL.path) {
+                    let next = try LibrarySyncCodec.flatten(result.index)
+                    try JSONEncoder().encode(Cache(state: result.state, baseline: next, cloudPath: cloudURL.path))
                         .write(to: cacheURL, options: .atomic)
+                    state = result.state
+                    self.baseline = next
                 }
                 lastSync = Date()
                 status = "已合并到本机；云端上传进度请查看 Finder 的 iCloud 状态"
             } catch {
-                status = error.localizedDescription
+                if generation == connection { status = error.localizedDescription } else { schedule() }
             }
             isSyncing = false
         }

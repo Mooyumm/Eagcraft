@@ -361,6 +361,7 @@ final class CollectorImportCoordinator: ObservableObject {
     static let shared = CollectorImportCoordinator(store: .shared)
     @Published private(set) var phase: Phase = .waiting
     private let store: LibraryStore
+    private var importTask: Task<Void, Never>?
     private var retryAction: (() -> Void)?
     private var completedSessionIDs: Set<String> = []
     private var pendingFolderMetadata: WebImageMetadata?
@@ -451,11 +452,12 @@ final class CollectorImportCoordinator: ObservableObject {
         let retryMetadata = metadata
         retryAction = { [weak self] in self?.importRemote(retryMetadata, folder: folder) }
         phase = .importing(title: displayTitle(for: metadata), destination: destinationName(folder))
-        Task {
+        importTask?.cancel()
+        importTask = Task {
             do {
                 let payload: BrowserImagePayload
                 if let payload = await browserPayload(for: metadata.sessionID, waitNanoseconds: 250_000_000) {
-                    try self.reviewOrImport(
+                    try await self.reviewOrImport(
                         data: payload.data, folder: folder, metadata: metadata,
                         preferredExtension: LibraryStore.extensionForMIMEType(payload.mimeType)
                     )
@@ -466,19 +468,19 @@ final class CollectorImportCoordinator: ObservableObject {
                         payload = BrowserImagePayload(data: downloaded.data, mimeType: downloaded.format, createdAt: .now)
                     } catch {
                         guard let payload = await browserPayload(for: metadata.sessionID, waitNanoseconds: 1_500_000_000) else { throw error }
-                        try self.reviewOrImport(
+                        try await self.reviewOrImport(
                             data: payload.data, folder: folder, metadata: metadata,
                             preferredExtension: LibraryStore.extensionForMIMEType(payload.mimeType)
                         )
                         return
                     }
                 }
-                try reviewOrImport(
+                try await reviewOrImport(
                     data: payload.data, folder: folder, metadata: metadata,
                     preferredExtension: LibraryStore.extensionForMIMEType(payload.mimeType) ?? payload.mimeType
                 )
             } catch {
-                fail(error)
+                if !Task.isCancelled { fail(error) }
             }
         }
     }
@@ -495,7 +497,8 @@ final class CollectorImportCoordinator: ObservableObject {
             self?.importFiles(retryURLs, folder: folder, metadata: metadata, removeAfterImport: removeAfterImport)
         }
         phase = .importing(title: metadata.map(displayTitle) ?? urls[0].lastPathComponent, destination: destinationName(folder))
-        Task {
+        importTask?.cancel()
+        importTask = Task {
             do {
                 var lastResult: LibraryImportResult?
                 for url in urls {
@@ -504,7 +507,7 @@ final class CollectorImportCoordinator: ObservableObject {
                 }
                 if let lastResult { finish(result: lastResult, folder: folder, sessionID: metadata?.sessionID) }
             } catch {
-                fail(error)
+                if !Task.isCancelled { fail(error) }
             }
         }
     }
@@ -515,11 +518,12 @@ final class CollectorImportCoordinator: ObservableObject {
         let retryData = data
         retryAction = { [weak self] in self?.importImageData(retryData, folder: folder, metadata: metadata) }
         phase = .importing(title: metadata.map(displayTitle) ?? "网页图片", destination: destinationName(folder))
-        Task {
+        importTask?.cancel()
+        importTask = Task {
             do {
-                try reviewOrImport(data: data, folder: folder, metadata: metadata, preferredExtension: nil)
+                try await reviewOrImport(data: data, folder: folder, metadata: metadata, preferredExtension: nil)
             } catch {
-                fail(error)
+                if !Task.isCancelled { fail(error) }
             }
         }
     }
@@ -608,6 +612,8 @@ final class CollectorImportCoordinator: ObservableObject {
     }
 
     func dismiss() {
+        importTask?.cancel()
+        importTask = nil
         BrowserPayloadCache.shared.remove(sessionID: pendingFolderMetadata?.sessionID)
         pendingFolderMetadata = nil
         folderNameError = nil
@@ -623,8 +629,11 @@ final class CollectorImportCoordinator: ObservableObject {
         folder: String,
         metadata: WebImageMetadata?,
         preferredExtension: String?
-    ) throws {
-        if let match = store.visualDuplicate(for: data) {
+    ) async throws {
+        let root = store.libraryURL
+        let match = await store.visualDuplicate(for: data)
+        guard !Task.isCancelled, store.libraryURL == root, case .importing = phase else { return }
+        if let match {
             pendingDuplicate = PendingDuplicate(
                 data: data,
                 folder: folder,

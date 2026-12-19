@@ -1,4 +1,5 @@
 import AppKit
+import CoreTransferable
 import Foundation
 import UniformTypeIdentifiers
 import XCTest
@@ -30,26 +31,28 @@ final class LibraryStoreTests: XCTestCase {
         let item = try XCTUnwrap(store.items.first)
         let provider = AssetDragProvider.provider(for: item, store: store)
 
-        XCTAssertTrue(provider.canLoadObject(ofClass: NSString.self))
+        XCTAssertTrue(provider.canLoadObject(ofClass: NSURL.self))
+        XCTAssertTrue(provider.hasItemConformingToTypeIdentifier(UTType.fileURL.identifier))
         XCTAssertTrue(provider.hasItemConformingToTypeIdentifier(UTType.eagleLibraryItem.identifier))
-        let imageType = try XCTUnwrap(provider.registeredTypeIdentifiers.first { identifier in
-            UTType(identifier)?.conforms(to: .image) == true
-        })
         let sourceURL = try XCTUnwrap(store.imageURL(for: item))
+        let urlExpectation = expectation(description: "聊天软件读取文件地址")
+        provider.loadDataRepresentation(forTypeIdentifier: UTType.fileURL.identifier) { data, error in
+            XCTAssertNil(error)
+            XCTAssertEqual(data.flatMap { String(data: $0, encoding: .utf8) }.flatMap(URL.init(string:)), sourceURL)
+            urlExpectation.fulfill()
+        }
+        await fulfillment(of: [urlExpectation], timeout: 2)
         XCTAssertEqual((provider.suggestedName as NSString?)?.pathExtension.lowercased(), sourceURL.pathExtension.lowercased())
 
-        let fileExpectation = expectation(description: "加载拖出的真实图片文件")
-        provider.loadFileRepresentation(forTypeIdentifier: imageType) { url, error in
+        let fileExpectation = expectation(description: "加载拖出的真实图片文件地址")
+        provider.loadObject(ofClass: NSURL.self) { object, error in
             XCTAssertNil(error)
-            XCTAssertNotNil(url)
-            if let url { XCTAssertTrue(FileManager.default.fileExists(atPath: url.path)) }
+            let url = (object as? NSURL).map { $0 as URL }
+            XCTAssertEqual(url, sourceURL)
+            if let url {
+                XCTAssertEqual(try? Data(contentsOf: url), try? Data(contentsOf: sourceURL))
+            }
             fileExpectation.fulfill()
-        }
-        let internalIDExpectation = expectation(description: "加载库内拖放素材 ID")
-        provider.loadObject(ofClass: NSString.self) { object, error in
-            XCTAssertNil(error)
-            XCTAssertEqual((object as? NSString) as String?, item.id.uuidString)
-            internalIDExpectation.fulfill()
         }
         let privateIDExpectation = expectation(description: "加载专用库内拖放素材 ID")
         provider.loadDataRepresentation(forTypeIdentifier: UTType.eagleLibraryItem.identifier) { data, error in
@@ -57,7 +60,17 @@ final class LibraryStoreTests: XCTestCase {
             XCTAssertEqual(data.flatMap { String(data: $0, encoding: .utf8) }, item.id.uuidString)
             privateIDExpectation.fulfill()
         }
-        await fulfillment(of: [fileExpectation, internalIDExpectation, privateIDExpectation], timeout: 2)
+        await fulfillment(of: [fileExpectation, privateIDExpectation], timeout: 2)
+
+        let transferExpectation = expectation(description: "库内文件夹继续读取原素材 ID")
+        provider.loadTransferable(type: AssetTransfer.self) { result in
+            switch result {
+            case .success(let transfer): XCTAssertEqual(transfer.itemID, item.id)
+            case .failure(let error): XCTFail("\(error)")
+            }
+            transferExpectation.fulfill()
+        }
+        await fulfillment(of: [transferExpectation], timeout: 2)
     }
 
     func testDroppingAssetsIntoFolderAddsMembershipWithoutDuplicates() throws {
@@ -535,7 +548,7 @@ final class LibraryStoreTests: XCTestCase {
         XCTAssertTrue(final.hasManualName)
     }
 
-    func testVisionDuplicatePreflightAndConfirmedMergePreserveMetadata() throws {
+    func testVisionDuplicatePreflightAndConfirmedMergePreserveMetadata() async throws {
         let root = FileManager.default.temporaryDirectory
             .appendingPathComponent("EagleReplicaVisionDuplicates-\(UUID().uuidString)", isDirectory: true)
         defer { try? FileManager.default.removeItem(at: root) }
@@ -544,7 +557,8 @@ final class LibraryStoreTests: XCTestCase {
             .appendingPathComponent("Sources/EagleReplica/Resources/poster-1.png")
         let data = try Data(contentsOf: source)
 
-        let match = try XCTUnwrap(store.visualDuplicate(for: data))
+        let found = await store.visualDuplicate(for: data)
+        let match = try XCTUnwrap(found)
         XCTAssertEqual(match.distance, 0)
 
         let duplicate = try store.importFile(at: source, folder: "配色", allowDuplicate: true)
@@ -552,7 +566,7 @@ final class LibraryStoreTests: XCTestCase {
             $0.tags = ["待合并标签"]
             $0.note = "来自新副本的说明"
         }
-        let groups = DuplicateScanner.scan(store.items, mode: .similar, store: store)
+        let groups = await DuplicateScanner.scan(store.items, mode: .similar, store: store)
         let group = try XCTUnwrap(groups.first { $0.items.contains(where: { $0.id == duplicate.id }) })
         let before = store.items.count
         XCTAssertEqual(store.mergeConfirmedDuplicateGroups([group]), group.items.count - 1)
@@ -679,7 +693,7 @@ final class LibraryStoreTests: XCTestCase {
         XCTAssertNotNil(target.imageURL(for: imported))
     }
 
-    func testExistingExactDuplicatesAreMergedOnceAndKeepFolderMembership() throws {
+    func testExistingExactDuplicatesAreMergedOnceAndKeepFolderMembership() async throws {
         let root = FileManager.default.temporaryDirectory
             .appendingPathComponent("EagleReplicaDedupMigration-\(UUID().uuidString)", isDirectory: true)
         defer { try? FileManager.default.removeItem(at: root) }
@@ -698,7 +712,8 @@ final class LibraryStoreTests: XCTestCase {
         XCTAssertEqual(migrated.items.count, 4)
         let kept = try XCTUnwrap(migrated.items.first { Set($0.allFolders).isSuperset(of: ["文字设计", "参考合并"]) })
         XCTAssertNotNil(migrated.imageURL(for: kept))
-        XCTAssertTrue(DuplicateScanner.scan(migrated.items, mode: .exact, store: migrated).isEmpty)
+        let scanned = await DuplicateScanner.scan(migrated.items, mode: .exact, store: migrated)
+        XCTAssertTrue(scanned.isEmpty)
     }
 
     func testCollectorImportReportsExistingFolderAndAddsOnlyNewMembership() async throws {
@@ -745,7 +760,7 @@ final class LibraryStoreTests: XCTestCase {
         XCTAssertEqual(store.items.count, originalCount)
     }
 
-    func testProvidedEagleLibraryImportsAllAssetsWhenConfigured() throws {
+    func testProvidedEagleLibraryImportsAllAssetsWhenConfigured() async throws {
         guard let path = ProcessInfo.processInfo.environment["EAGLE_REFERENCE_LIBRARY"], !path.isEmpty else {
             throw XCTSkip("Set EAGLE_REFERENCE_LIBRARY to verify a real Eagle library")
         }
@@ -757,7 +772,8 @@ final class LibraryStoreTests: XCTestCase {
 
         let importedCount = try store.importEagleLibrary(at: URL(fileURLWithPath: path, isDirectory: true))
         XCTAssertEqual(store.items.count, initialCount + importedCount)
-        XCTAssertTrue(DuplicateScanner.scan(store.items, mode: .exact, store: store).isEmpty)
+        let scanned = await DuplicateScanner.scan(store.items, mode: .exact, store: store)
+        XCTAssertTrue(scanned.isEmpty)
         XCTAssertEqual(store.items.filter { $0.eagleID != nil }.count, 16)
         XCTAssertEqual(store.folderDetails.filter { $0.eagleID != nil }.count, 6)
         XCTAssertEqual(store.items.filter { $0.eagleID != nil && !($0.palette ?? []).isEmpty }.count, 16)
@@ -1225,7 +1241,7 @@ final class LibraryStoreTests: XCTestCase {
         XCTAssertEqual(migrated.details(for: "旧文件夹").note, "")
     }
 
-    func testSmartFoldersBatchEditingAndDuplicateScanning() throws {
+    func testSmartFoldersBatchEditingAndDuplicateScanning() async throws {
         let root = FileManager.default.temporaryDirectory
             .appendingPathComponent("EagleReplicaAdvancedTests-\(UUID().uuidString)", isDirectory: true)
         defer { try? FileManager.default.removeItem(at: root) }
@@ -1257,11 +1273,11 @@ final class LibraryStoreTests: XCTestCase {
         XCTAssertEqual(store.count(in: .smartFolder(saved.id)), 1)
         XCTAssertEqual(store.visibleItems(for: .smartFolder(saved.id), searchText: "", filter: .all, sort: .addedNewest).first?.id, first.id)
 
-        let exact = DuplicateScanner.scan([first, second], mode: .exact, store: store)
+        let exact = await DuplicateScanner.scan([first, second], mode: .exact, store: store)
         XCTAssertEqual(exact.count, 1)
         XCTAssertEqual(Set(exact[0].items.map(\.id)), [first.id, second.id])
 
-        let similar = DuplicateScanner.scan([first, second], mode: .similar, store: store)
+        let similar = await DuplicateScanner.scan([first, second], mode: .similar, store: store)
         XCTAssertEqual(similar.count, 1)
         XCTAssertEqual(Set(similar[0].items.map(\.id)), [first.id, second.id])
 

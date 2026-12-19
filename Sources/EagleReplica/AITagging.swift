@@ -1,6 +1,7 @@
 import AppKit
 import Combine
 import Foundation
+import ImageIO
 import Security
 
 struct AIModelConfiguration: Equatable {
@@ -249,7 +250,9 @@ final class AITaggingService: ObservableObject {
         }
         states[item.id] = .running
         do {
-            let jpeg = try Self.compactJPEG(from: imageURL)
+            let jpeg = try await Task.detached(priority: .utility) {
+                try Self.compactJPEG(from: imageURL)
+            }.value
             let analysis = try await Self.requestAnalysis(
                 imageJPEG: jpeg,
                 configuration: settings.configuration,
@@ -380,7 +383,9 @@ final class AITaggingService: ObservableObject {
             to: item.id
         )
         do {
-            let jpeg = try Self.compactJPEG(from: imageURL)
+            let jpeg = try await Task.detached(priority: .utility) {
+                try Self.compactJPEG(from: imageURL)
+            }.value
             let history = store.items.first(where: { $0.id == item.id })?.chatMessages ?? []
             let reply = try await Self.requestChat(
                 imageJPEG: jpeg,
@@ -561,24 +566,28 @@ final class AITaggingService: ObservableObject {
         return try parseAnalysis(from: data, maximum: configuration.maximumTags)
     }
 
-    private static func compactJPEG(from url: URL) throws -> Data {
-        guard let source = NSImage(contentsOf: url), source.size.width > 0, source.size.height > 0 else {
-            throw AITaggingError.imageUnavailable
-        }
-        let longest = max(source.size.width, source.size.height)
-        let scale = min(1, 1280 / longest)
-        let target = NSSize(width: max(1, source.size.width * scale), height: max(1, source.size.height * scale))
-        let image = NSImage(size: target)
-        image.lockFocus()
-        NSColor.white.setFill()
-        NSRect(origin: .zero, size: target).fill()
-        source.draw(in: NSRect(origin: .zero, size: target), from: .zero, operation: .sourceOver, fraction: 1)
-        image.unlockFocus()
-        guard let tiff = image.tiffRepresentation,
-              let rep = NSBitmapImageRep(data: tiff),
-              let data = rep.representation(using: .jpeg, properties: [.compressionFactor: 0.78]) else {
+    nonisolated static func compactJPEG(from url: URL) throws -> Data {
+        guard let source = CGImageSourceCreateWithURL(url as CFURL, [kCGImageSourceShouldCache: false] as CFDictionary),
+              let thumbnail = CGImageSourceCreateThumbnailAtIndex(source, 0, [
+                kCGImageSourceCreateThumbnailFromImageAlways: true,
+                kCGImageSourceCreateThumbnailWithTransform: true,
+                kCGImageSourceThumbnailMaxPixelSize: 1280,
+                kCGImageSourceShouldCacheImmediately: true
+              ] as CFDictionary) else { throw AITaggingError.imageUnavailable }
+        guard let context = CGContext(data: nil, width: thumbnail.width, height: thumbnail.height,
+            bitsPerComponent: 8, bytesPerRow: 0, space: CGColorSpaceCreateDeviceRGB(),
+            bitmapInfo: CGImageAlphaInfo.noneSkipLast.rawValue) else { throw AITaggingError.imageEncodingFailed }
+        let rect = CGRect(x: 0, y: 0, width: thumbnail.width, height: thumbnail.height)
+        context.setFillColor(CGColor(gray: 1, alpha: 1))
+        context.fill(rect)
+        context.draw(thumbnail, in: rect)
+        let data = NSMutableData()
+        guard let image = context.makeImage(),
+              let destination = CGImageDestinationCreateWithData(data, "public.jpeg" as CFString, 1, nil) else {
             throw AITaggingError.imageEncodingFailed
         }
-        return data
+        CGImageDestinationAddImage(destination, image, [kCGImageDestinationLossyCompressionQuality: 0.78] as CFDictionary)
+        guard CGImageDestinationFinalize(destination) else { throw AITaggingError.imageEncodingFailed }
+        return data as Data
     }
 }

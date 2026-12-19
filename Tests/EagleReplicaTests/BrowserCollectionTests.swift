@@ -38,6 +38,19 @@ final class BrowserCollectionTests: XCTestCase {
         }
     }
 
+    func testDismissingDuringBackgroundReviewDoesNotImport() async throws {
+        let root = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        defer { try? FileManager.default.removeItem(at: root) }
+        let store = LibraryStore(rootURL: root)
+        let count = store.items.count
+        let importer = CollectorImportCoordinator(store: store, presentsPanel: false)
+        importer.importImageData(try imageData(), folder: "", metadata: nil)
+        importer.dismiss()
+        try await Task.sleep(for: .milliseconds(100))
+        XCTAssertEqual(store.items.count, count)
+        XCTAssertTrue(importer.canBeginCollection)
+    }
+
     func testDefaultCollectionImportsIntoUnclassifiedAndPersistsSource() async throws {
         let root = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
         defer { try? FileManager.default.removeItem(at: root) }

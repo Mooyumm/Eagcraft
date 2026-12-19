@@ -210,7 +210,7 @@ enum AIStyleIndex {
     }
 }
 
-struct AssetPaletteColor: Codable, Hashable, Identifiable, Sendable {
+nonisolated struct AssetPaletteColor: Codable, Hashable, Identifiable, Sendable {
     var color: [Int]
     var ratio: Double
     var id: String { color.map(String.init).joined(separator: "-") + "-\(ratio)" }
@@ -245,6 +245,7 @@ enum LibrarySection: String, Codable, CaseIterable, Identifiable {
     case random = "随机模式"
     case community = "资源社区"
     case tags = "标签管理"
+    case colorRecommendations = "配色推荐"
     case trash = "回收站"
 
     var id: String { rawValue }
@@ -262,6 +263,7 @@ enum LibrarySection: String, Codable, CaseIterable, Identifiable {
         case .random: "shuffle"
         case .community: "square.grid.2x2"
         case .tags: "bookmark"
+        case .colorRecommendations: "paintpalette"
         case .trash: "trash"
         }
     }
@@ -480,6 +482,7 @@ struct LibraryIndex: Codable {
     var lastSelection: SidebarSelection?
     var eagleExtras: EagleLibraryExtras? = nil
     var favoriteStyles: [String]? = nil
+    var colorPairFeedback: [ColorPairFeedback]? = nil
 }
 
 extension Array where Element: Hashable {

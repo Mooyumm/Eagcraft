@@ -3,7 +3,7 @@ import CryptoKit
 import Foundation
 import Vision
 
-enum DuplicateScanMode: String, CaseIterable, Identifiable {
+enum DuplicateScanMode: String, CaseIterable, Identifiable, Sendable {
     case exact = "相同文件"
     case similar = "相似图像"
     var id: String { rawValue }
@@ -17,84 +17,126 @@ struct DuplicateGroup: Identifiable {
 @MainActor
 enum DuplicateScanner {
     static let defaultVisionDistance: Float = 0.12
-    private static var featureCache: [String: VNFeaturePrintObservation] = [:]
 
-    static func scan(_ items: [LibraryItem], mode: DuplicateScanMode, store: LibraryStore) -> [DuplicateGroup] {
-        switch mode {
-        case .exact: exactGroups(items, store: store)
-        case .similar: similarGroups(items, store: store)
+    static func sources(_ items: [LibraryItem], store: LibraryStore) -> [DuplicateScanSource] {
+        items.compactMap { item in
+            store.imageCandidates(for: item).first.map {
+                DuplicateScanSource(id: item.id, url: $0, createdAt: item.createdAt)
+            }
         }
     }
 
-    private static func exactGroups(_ items: [LibraryItem], store: LibraryStore) -> [DuplicateGroup] {
-        var groups: [String: [LibraryItem]] = [:]
-        for item in items {
-            guard let url = store.imageURL(for: item), let data = try? Data(contentsOf: url) else { continue }
-            let digest = SHA256.hash(data: data).map { String(format: "%02x", $0) }.joined()
-            groups[digest, default: []].append(item)
-        }
-        return groups.values.filter { $0.count > 1 }
-            .map { DuplicateGroup(items: $0.sorted { $0.createdAt < $1.createdAt }) }
-            .sorted { $0.items.count > $1.items.count }
+    static func scan(_ items: [LibraryItem], mode: DuplicateScanMode, store: LibraryStore) async -> [DuplicateGroup] {
+        let root = store.libraryURL
+        let revision = store.saveRevision
+        let ids = await DuplicateScanWorker.shared.scan(sources(items, store: store), mode: mode)
+        guard !Task.isCancelled, store.libraryURL == root, store.saveRevision == revision else { return [] }
+        let current = Dictionary(uniqueKeysWithValues: store.items.map { ($0.id, $0) })
+        return ids.map { DuplicateGroup(items: $0.compactMap { current[$0] }) }.filter { $0.items.count > 1 }
     }
 
-    private static func similarGroups(_ items: [LibraryItem], store: LibraryStore) -> [DuplicateGroup] {
-        let described: [(LibraryItem, VNFeaturePrintObservation?, UInt64?)] = items.compactMap { item in
-            guard let url = store.imageURL(for: item) else { return nil }
-            return (item, featurePrint(url: url), averageHash(url))
+    static func mostSimilarItem(to data: Data, among items: [LibraryItem], store: LibraryStore,
+                                maximumDistance: Float = 0.12) async -> (item: LibraryItem, distance: Float)? {
+        let root = store.libraryURL
+        let match = await DuplicateScanWorker.shared.mostSimilar(
+            to: data, among: sources(items.filter { !$0.isTrashed }, store: store), maximumDistance: maximumDistance)
+        guard !Task.isCancelled, store.libraryURL == root, let match,
+              let item = store.items.first(where: { $0.id == match.0 && !$0.isTrashed }) else { return nil }
+        return (item, match.1)
+    }
+}
+
+struct DuplicateScanSource: Sendable {
+    let id: UUID
+    let url: URL
+    let createdAt: Date
+}
+
+/// Vision and file reads run on this actor, never on the UI actor.
+actor DuplicateScanWorker {
+    static let shared = DuplicateScanWorker()
+    private var featureCache: [String: VNFeaturePrintObservation] = [:]
+    private var digestCache: [String: String] = [:]
+
+    func scan(_ sources: [DuplicateScanSource], mode: DuplicateScanMode) -> [[UUID]] {
+        if mode == .exact {
+            var groups: [String: [UUID]] = [:]
+            for source in sources.sorted(by: { $0.createdAt < $1.createdAt }) {
+                guard !Task.isCancelled else { return [] }
+                if let digest = digest(source.url) { groups[digest, default: []].append(source.id) }
+            }
+            return groups.values.filter { $0.count > 1 }.sorted { $0.count > $1.count }
         }
-        guard described.count > 1 else { return [] }
+        var described: [(DuplicateScanSource, VNFeaturePrintObservation?, UInt64?)] = []
+        for source in sources {
+            guard !Task.isCancelled else { return [] }
+            described.append((source, featurePrint(url: source.url), averageHash(source.url)))
+        }
         var parent = Array(described.indices)
         func root(_ value: Int) -> Int {
             var current = value
             while parent[current] != current { current = parent[current] }
             return current
         }
-        func union(_ lhs: Int, _ rhs: Int) {
-            let left = root(lhs), right = root(rhs)
-            if left != right { parent[right] = left }
-        }
         for lhs in described.indices {
+            guard !Task.isCancelled else { return [] }
             for rhs in described.indices where rhs > lhs {
-                let isSimilar: Bool
-                if let left = described[lhs].1, let right = described[rhs].1,
-                   let distance = distance(left, right) {
-                    isSimilar = distance <= defaultVisionDistance
+                let similar: Bool
+                if let left = described[lhs].1, let right = described[rhs].1, let value = distance(left, right) {
+                    similar = value <= 0.12
                 } else if let left = described[lhs].2, let right = described[rhs].2 {
-                    isSimilar = (left ^ right).nonzeroBitCount <= 6
-                } else {
-                    isSimilar = false
-                }
-                if isSimilar { union(lhs, rhs) }
+                    similar = (left ^ right).nonzeroBitCount <= 6
+                } else { similar = false }
+                if similar { parent[root(rhs)] = root(lhs) }
             }
         }
-        var groups: [Int: [LibraryItem]] = [:]
+        var groups: [Int: [DuplicateScanSource]] = [:]
         for index in described.indices { groups[root(index), default: []].append(described[index].0) }
-        return groups.values.filter { $0.count > 1 }
-            .map { DuplicateGroup(items: $0.sorted { $0.createdAt < $1.createdAt }) }
-            .sorted { $0.items.count > $1.items.count }
+        return groups.values.filter { $0.count > 1 }.map { $0.sorted { $0.createdAt < $1.createdAt }.map(\.id) }
+            .sorted { $0.count > $1.count }
     }
 
-    static func mostSimilarItem(
-        to data: Data,
-        among items: [LibraryItem],
-        store: LibraryStore,
-        maximumDistance: Float = 0.12
-    ) -> (item: LibraryItem, distance: Float)? {
+    func mostSimilar(to data: Data, among sources: [DuplicateScanSource], maximumDistance: Float) -> (UUID, Float)? {
+        let incomingDigest = SHA256.hash(data: data).map { String(format: "%02x", $0) }.joined()
+        for source in sources {
+            guard !Task.isCancelled else { return nil }
+            if digest(source.url) == incomingDigest { return (source.id, 0) }
+        }
         guard let incoming = featurePrint(data: data) else { return nil }
-        var best: (LibraryItem, Float)?
-        for item in items where !item.isTrashed {
-            guard let url = store.imageURL(for: item), let existing = featurePrint(url: url),
-                  let value = distance(incoming, existing), value <= maximumDistance else { continue }
-            if best == nil || value < best!.1 { best = (item, value) }
+        var best: (UUID, Float)?
+        for source in sources {
+            guard !Task.isCancelled else { return nil }
+            guard let existing = featurePrint(url: source.url), let value = distance(incoming, existing), value <= maximumDistance else { continue }
+            if best == nil || value < best!.1 { best = (source.id, value) }
         }
         return best
     }
 
-    private static func featurePrint(url: URL) -> VNFeaturePrintObservation? {
-        let modified = (try? url.resourceValues(forKeys: [.contentModificationDateKey]).contentModificationDate)?
-            .timeIntervalSince1970 ?? 0
-        let key = "\(url.standardizedFileURL.path)|\(modified)"
+    private func fileKey(_ url: URL) -> String {
+        let attributes = try? url.resourceValues(forKeys: [.contentModificationDateKey, .fileSizeKey])
+        return "\(url.path)|\(attributes?.contentModificationDate?.timeIntervalSince1970 ?? 0)|\(attributes?.fileSize ?? 0)"
+    }
+
+    private func digest(_ url: URL) -> String? {
+        let key = fileKey(url)
+        if let cached = digestCache[key] { return cached }
+        guard let file = try? FileHandle(forReadingFrom: url) else { return nil }
+        defer { try? file.close() }
+        var hasher = SHA256()
+        do {
+            while let block = try file.read(upToCount: 1_048_576), !block.isEmpty {
+                guard !Task.isCancelled else { return nil }
+                hasher.update(data: block)
+            }
+        } catch { return nil }
+        let result = hasher.finalize().map { String(format: "%02x", $0) }.joined()
+        if digestCache.count >= 5_000 { digestCache.removeAll(keepingCapacity: true) }
+        digestCache[key] = result
+        return result
+    }
+
+    private func featurePrint(url: URL) -> VNFeaturePrintObservation? {
+        let key = fileKey(url)
         if let cached = featureCache[key] { return cached }
         let request = VNGenerateImageFeaturePrintRequest()
         let handler = VNImageRequestHandler(url: url)
@@ -105,20 +147,20 @@ enum DuplicateScanner {
         return result
     }
 
-    private static func featurePrint(data: Data) -> VNFeaturePrintObservation? {
+    private func featurePrint(data: Data) -> VNFeaturePrintObservation? {
         let request = VNGenerateImageFeaturePrintRequest()
         let handler = VNImageRequestHandler(data: data)
         guard (try? handler.perform([request])) != nil else { return nil }
         return request.results?.first as? VNFeaturePrintObservation
     }
 
-    private static func distance(_ lhs: VNFeaturePrintObservation, _ rhs: VNFeaturePrintObservation) -> Float? {
+    private func distance(_ lhs: VNFeaturePrintObservation, _ rhs: VNFeaturePrintObservation) -> Float? {
         var value: Float = 0
         guard (try? lhs.computeDistance(&value, to: rhs)) != nil else { return nil }
         return value
     }
 
-    private static func averageHash(_ url: URL) -> UInt64? {
+    private func averageHash(_ url: URL) -> UInt64? {
         guard let image = NSImage(contentsOf: url),
               let cgImage = image.cgImage(forProposedRect: nil, context: nil, hints: nil) else { return nil }
         var pixels = [UInt8](repeating: 0, count: 64)

@@ -517,6 +517,7 @@ struct ContentView: View {
     @State private var showDuplicateScanner = false
     @State private var duplicateInitialGroups: [DuplicateGroup] = []
     @State private var didRunStartupDuplicateCheck = false
+    @State private var startupDuplicateTask: Task<Void, Never>?
     @State private var showAISettings = false
     @State private var showOnboarding = false
     @State private var sidebarVisible = true
@@ -550,7 +551,7 @@ struct ContentView: View {
 
     var body: some View {
         let workspace = GeometryReader { geometry in
-            let showInspector = inspectorRequested && geometry.size.width >= 1120
+            let showInspector = inspectorRequested && geometry.size.width >= 1120 && selection != .section(.colorRecommendations)
             let effectiveSidebarWidth = min(max(sidebarWidth, 180), max(180, geometry.size.width - (showInspector ? inspectorWidth : 0) - 480))
             let effectiveInspectorWidth = min(max(inspectorWidth, 210), max(210, geometry.size.width - (sidebarVisible ? effectiveSidebarWidth : 0) - 480))
             HStack(spacing: 0) {
@@ -593,6 +594,21 @@ struct ContentView: View {
                             selectionAction: { id in selectedItemIDs = [id] }
                         )
                     } else {
+                        if selection == .section(.colorRecommendations) {
+                            HStack(spacing: 16) {
+                                if !sidebarVisible {
+                                    Button { sidebarVisible = true } label: { Image(systemName: "sidebar.left") }
+                                }
+                                Button(action: goBack) { Image(systemName: "chevron.left") }.disabled(backHistory.isEmpty)
+                                Button(action: goForward) { Image(systemName: "chevron.right") }.disabled(forwardHistory.isEmpty)
+                                Text("配色推荐").font(.system(size: 15, weight: .semibold))
+                                Spacer()
+                                Text("来自你的照片").font(.system(size: 12)).foregroundStyle(Color.eagleSecondary)
+                            }
+                            .buttonStyle(.plain).foregroundStyle(Color.eaglePrimary)
+                            .padding(.horizontal, 20).frame(height: 48)
+                            Divider().overlay(Color.eagleLine)
+                        } else {
                         LibraryToolbar(
                             title: selectionTitle,
                             searchText: $searchText,
@@ -611,7 +627,8 @@ struct ContentView: View {
                             goForwardAction: goForward
                         )
                         Divider().overlay(Color.eagleLine)
-                        if showFilterBar {
+                        }
+                        if showFilterBar && selection != .section(.colorRecommendations) {
                             QuickFilterBar(filter: $filter)
                             Divider().overlay(Color.eagleLine)
                         }
@@ -632,6 +649,8 @@ struct ContentView: View {
                                 thumbnailWidth: $thumbnailWidth,
                                 settingsAction: { showAISettings = true }
                             )
+                        } else if selection == .section(.colorRecommendations) {
+                            ColorRecommendationsView(store: store)
                         } else if selection == .section(.tags) {
                             TagManagementView(store: store, selection: $selection)
                         } else {
@@ -793,6 +812,7 @@ struct ContentView: View {
             if let previewItemID, !visibleIDs.contains(previewItemID) { self.previewItemID = nil }
         }
         .onChange(of: store.libraryURL) { _, _ in
+            startupDuplicateTask?.cancel()
             LibrarySyncController.shared.libraryDidChange()
             DispatchQueue.main.async {
                 selection = store.lastSelection
@@ -855,9 +875,9 @@ struct ContentView: View {
         guard UserDefaults.standard.bool(forKey: "EagleReplica.onboarding.completed.v1") else { return }
         guard !didRunStartupDuplicateCheck else { return }
         didRunStartupDuplicateCheck = true
-        Task { @MainActor in
-            try? await Task.sleep(for: .milliseconds(450))
-            let groups = DuplicateScanner.scan(
+        startupDuplicateTask = Task { @MainActor in
+            do { try await Task.sleep(for: .milliseconds(450)) } catch { return }
+            let groups = await DuplicateScanner.scan(
                 store.items.filter { !$0.isTrashed },
                 mode: .similar,
                 store: store
@@ -2643,15 +2663,30 @@ struct AssetImage: View {
     let item: LibraryItem
     var thumbnail = false
     var contentMode: ContentMode = .fill
+    @State private var decoded: DecodedAssetImage?
+    @State private var displayedRequest: AssetImageRequest?
+
+    private var request: AssetImageRequest {
+        AssetImageRequest(urls: store.imageCandidates(for: item, thumbnail: thumbnail),
+                          revision: item.modifiedAt, maximumPixelSize: thumbnail ? 768 : 4096)
+    }
 
     var body: some View {
+        let request = request
         Group {
-            if let url = store.imageURL(for: item, thumbnail: thumbnail), let image = NSImage(contentsOf: url) {
-                Image(nsImage: image).resizable().aspectRatio(contentMode: contentMode)
+            if displayedRequest == request, let decoded {
+                Image(decorative: decoded.image, scale: 1).resizable().aspectRatio(contentMode: contentMode)
             } else {
                 Color.eagleField.overlay(Image(systemName: "photo").foregroundStyle(Color.eagleSecondary))
             }
-        }.clipped()
+        }
+        .clipped()
+        .task(id: request) {
+            let result = await AssetImageLoader.shared.image(for: request)
+            guard !Task.isCancelled else { return }
+            decoded = result
+            displayedRequest = request
+        }
     }
 }
 
@@ -2756,7 +2791,7 @@ private struct AssetInspector: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
-            AssetImage(store: store, item: item, contentMode: .fit)
+            AssetImage(store: store, item: item, thumbnail: true, contentMode: .fit)
                 .frame(maxWidth: .infinity).frame(height: 195)
                 .padding(.horizontal, 24)
                 .padding(.bottom, 10)
@@ -3353,6 +3388,7 @@ private struct SectionInspector: View {
         case .random: "以随机顺序浏览素材"
         case .community: "按 AI 标签自动整理的风格索引"
         case .tags: "按标签整理素材"
+        case .colorRecommendations: "从照片中的共同用色寻找搭配"
         case .trash: "已移到回收站的素材"
         }
     }
@@ -4092,6 +4128,7 @@ private struct AISettingsView: View {
         case trash = "回收站"
         case ai = "AI 素材识别"
         case cloud = "iCloud 同步"
+        case storage = "储存与备份"
         case duplicates = "重复素材"
         case updates = "软件更新"
         case guide = "新手教程"
@@ -4103,6 +4140,7 @@ private struct AISettingsView: View {
             case .trash: "trash"
             case .ai: "sparkles"
             case .cloud: "icloud"
+            case .storage: "externaldrive"
             case .duplicates: "doc.on.doc"
             case .updates: "arrow.triangle.2.circlepath"
             case .guide: "book"
@@ -4114,6 +4152,7 @@ private struct AISettingsView: View {
             case .trash: "自动清理"
             case .ai: "模型与标签"
             case .cloud: "多台 Mac 共享"
+            case .storage: "空间与历史版本"
             case .duplicates: "监测与合并"
             case .updates: "检查与自动更新"
             case .guide: "入门与连接 AI"
@@ -4219,6 +4258,7 @@ private struct AISettingsView: View {
                     case .trash: trashSettings
                     case .ai: aiSettings
                     case .cloud: LibraryCloudSettingsView()
+                    case .storage: LibraryStorageView(store: library)
                     case .duplicates: duplicateSettings
                     case .updates: SoftwareUpdateSettingsView()
                     case .guide:
@@ -4248,8 +4288,8 @@ private struct AISettingsView: View {
                     }
                     .disabled(isTesting)
                 }
-                Button(selectedPane == .updates ? "完成" : "保存") {
-                    if selectedPane == .updates { dismiss() } else { saveAndDismiss() }
+                Button(selectedPane == .updates || selectedPane == .storage ? "完成" : "保存") {
+                    if selectedPane == .updates || selectedPane == .storage { dismiss() } else { saveAndDismiss() }
                 }
                     .buttonStyle(.borderedProminent)
             }
@@ -4446,7 +4486,7 @@ private struct AISettingsView: View {
             prompt = AISettingsStore.defaultPrompt
             maximumTags = 8
             automaticTaggingEnabled = true
-        case .cloud, .duplicates, .guide:
+        case .cloud, .storage, .duplicates, .guide:
             break
         case .updates:
             AppUpdateController.shared.restoreDefaults()
@@ -4545,8 +4585,8 @@ private struct AssetCardDragModifier: ViewModifier {
 
     @ViewBuilder
     func body(content: Content) -> some View {
-        if let fileURL = store.imageURL(for: item) {
-            content.draggable(AssetTransfer(itemID: item.id, fileURL: fileURL)) {
+        if !store.imageCandidates(for: item).isEmpty {
+            content.onDrag { AssetDragProvider.provider(for: item, store: store) } preview: {
                 AssetImage(store: store, item: item, thumbnail: true)
                     .frame(width: 92, height: 112)
                     .clipShape(RoundedRectangle(cornerRadius: 6))
@@ -4579,13 +4619,11 @@ enum AssetDragProvider {
         guard let fileURL = store.imageURL(for: item) else {
             return NSItemProvider(object: item.id.uuidString as NSString)
         }
-        let provider = NSItemProvider(contentsOf: fileURL) ?? NSItemProvider()
+        // Electron/web-based chat composers need a real public.file-url, not only an image promise.
+        let provider = NSItemProvider(object: fileURL as NSURL)
         provider.suggestedName = suggestedFilename(for: item, fileURL: fileURL)
-        let fileType = UTType(filenameExtension: fileURL.pathExtension)?.identifier ?? UTType.image.identifier
-        provider.registerFileRepresentation(forTypeIdentifier: fileType, fileOptions: [.openInPlace], visibility: .all) { completion in
-            completion(fileURL, true, nil)
-            return nil
-        }
+        // The original already exists. Registering an additional file promise makes
+        // SwiftUI create NSFilePromiseProvider and can stall pasteboard resolution on quit.
         provider.registerDataRepresentation(
             forTypeIdentifier: UTType.eagleLibraryItem.identifier,
             visibility: .ownProcess
@@ -4593,7 +4631,6 @@ enum AssetDragProvider {
             completion(item.id.uuidString.data(using: .utf8), nil)
             return nil
         }
-        provider.registerObject(item.id.uuidString as NSString, visibility: .ownProcess)
         return provider
     }
 
@@ -4607,7 +4644,7 @@ enum AssetDragProvider {
     }
 }
 
-private struct EaglePreviewWorkspace: View {
+struct EaglePreviewWorkspace: View {
     @ObservedObject var store: LibraryStore
     @Binding var itemID: UUID?
     let items: [LibraryItem]
@@ -4953,6 +4990,8 @@ private struct DuplicateScannerView: View {
     @State private var scope: DuplicateScope = .all
     @State private var groups: [DuplicateGroup] = []
     @State private var didScan = false
+    @State private var isScanning = false
+    @State private var scanTask: Task<Void, Never>?
     private let startedFromAutomaticPrompt: Bool
 
     init(
@@ -4997,11 +5036,15 @@ private struct DuplicateScannerView: View {
                 }.frame(width: 170)
                 Spacer()
                 Text("\(candidates.count) 个文件").font(.system(size: 11)).foregroundStyle(Color.eagleSecondary)
-                Button("开始扫描", systemImage: "doc.on.doc") { scan() }.buttonStyle(.borderedProminent)
+                Button(isScanning ? "正在扫描…" : "开始扫描", systemImage: "doc.on.doc") { scan() }
+                    .buttonStyle(.borderedProminent).disabled(isScanning)
             }.padding(16)
             Divider().overlay(Color.eagleLine)
 
-            if groups.isEmpty {
+            if isScanning {
+                ProgressView("正在后台分析图片，可随时关闭窗口")
+                    .frame(maxWidth: .infinity, maxHeight: .infinity)
+            } else if groups.isEmpty {
                 ContentUnavailableView(
                     didScan ? "没有发现重复项" : (mode == .exact ? "扫描完全相同的文件" : "扫描视觉相似的图像"),
                     systemImage: mode == .exact ? "doc.on.doc" : "photo.stack",
@@ -5062,13 +5105,37 @@ private struct DuplicateScannerView: View {
             }
         }
         .background(Color.eagleMain).preferredColorScheme(.dark)
-        .onChange(of: mode) { _, _ in groups = []; didScan = false }
-        .onChange(of: scope) { _, _ in groups = []; didScan = false }
+        .onChange(of: mode) { _, _ in cancelScan() }
+        .onChange(of: scope) { _, _ in cancelScan() }
+        .onChange(of: store.libraryURL) { _, _ in cancelScan() }
+        .onDisappear { scanTask?.cancel() }
+    }
+
+    private func cancelScan() {
+        scanTask?.cancel()
+        groups = []
+        didScan = false
+        isScanning = false
     }
 
     private func scan() {
-        groups = DuplicateScanner.scan(candidates, mode: mode, store: store)
-        didScan = true
+        scanTask?.cancel()
+        isScanning = true
+        let snapshot = candidates
+        let mode = mode
+        let root = store.libraryURL
+        let revision = store.saveRevision
+        scanTask = Task {
+            let result = await DuplicateScanner.scan(snapshot, mode: mode, store: store)
+            guard !Task.isCancelled else { return }
+            guard store.libraryURL == root, store.saveRevision == revision else {
+                cancelScan()
+                return
+            }
+            groups = result
+            didScan = true
+            isScanning = false
+        }
     }
 
     private func duplicateComparisonCard(item: LibraryItem, badge: String, emphasized: Bool) -> some View {

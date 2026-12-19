@@ -7,6 +7,8 @@
 	objects = {
 
 /* Begin PBXBuildFile section */
+        C01000000000000000000002 /* ColorRecommendationsView.swift in Sources */ = {isa = PBXBuildFile; fileRef = C01000000000000000000012; };
+        C01000000000000000000001 /* ColorRecommendations.swift in Sources */ = {isa = PBXBuildFile; fileRef = C01000000000000000000011; };
         EAC000000000000000000001 /* AppUpdate.swift in Sources */ = {isa = PBXBuildFile; fileRef = EAC000000000000000000002; };
         EAC000000000000000000003 /* Sparkle in Frameworks */ = {isa = PBXBuildFile; productRef = EAC000000000000000000004; };
         C0D00000000000000000000E /* tutorial-orange.png in Resources */ = {isa = PBXBuildFile; fileRef = C0D00000000000000000001E; };
@@ -36,6 +38,7 @@
 		C0D00000000000000000000A /* poster-4.png in Resources */ = {isa = PBXBuildFile; fileRef = C0D00000000000000000001A /* poster-4.png */; };
 /* End PBXBuildFile section */
         C0D00000000000000000000C /* LibrarySync.swift in Sources */ = {isa = PBXBuildFile; fileRef = C0D00000000000000000001C; };
+        C0E90000000000000000000C /* LibraryBackups.swift in Sources */ = {isa = PBXBuildFile; fileRef = C0E90000000000000000001C; };
         C0D00000000000000000000D /* OnboardingView.swift in Sources */ = {isa = PBXBuildFile; fileRef = C0D00000000000000000001D; };
         C0D00000000000000000000F /* FolderUsage.swift in Sources */ = {isa = PBXBuildFile; fileRef = C0D00000000000000000001F; };
         C0D000000000000000000010 /* AssetClipboard.swift in Sources */ = {isa = PBXBuildFile; fileRef = C0D000000000000000000020; };
@@ -66,6 +69,8 @@
 /* End PBXCopyFilesBuildPhase section */
 
 /* Begin PBXFileReference section */
+        C01000000000000000000012 /* ColorRecommendationsView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ../../../Sources/EagleReplica/ColorRecommendationsView.swift; sourceTree = "<group>"; };
+        C01000000000000000000011 /* ColorRecommendations.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ../../../Sources/EagleReplica/ColorRecommendations.swift; sourceTree = "<group>"; };
         EAC000000000000000000002 /* AppUpdate.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ../../../Sources/EagleReplica/AppUpdate.swift; sourceTree = "<group>"; };
         C0D00000000000000000001E /* tutorial-orange.png */ = {isa = PBXFileReference; lastKnownFileType = image.png; path = ../../../Sources/EagleReplica/Resources/tutorial-orange.png; sourceTree = "<group>"; };
 		A35C53D9303EF4DA00A182FF /* InspirationLibrary.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = InspirationLibrary.app; sourceTree = BUILT_PRODUCTS_DIR; };
@@ -97,6 +102,7 @@
 		C0D00000000000000000001A /* poster-4.png */ = {isa = PBXFileReference; lastKnownFileType = image.png; path = ../../../Sources/EagleReplica/Resources/poster-4.png; sourceTree = "<group>"; };
 /* End PBXFileReference section */
         C0D00000000000000000001C /* LibrarySync.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ../../../Sources/EagleReplica/LibrarySync.swift; sourceTree = "<group>"; };
+        C0E90000000000000000001C /* LibraryBackups.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ../../../Sources/EagleReplica/LibraryBackups.swift; sourceTree = "<group>"; };
         C0D00000000000000000001D /* OnboardingView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ../../../Sources/EagleReplica/OnboardingView.swift; sourceTree = "<group>"; };
         C0D00000000000000000001F /* FolderUsage.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ../../../Sources/EagleReplica/FolderUsage.swift; sourceTree = "<group>"; };
         C0D000000000000000000020 /* AssetClipboard.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ../../../Sources/EagleReplica/AssetClipboard.swift; sourceTree = "<group>"; };
@@ -152,10 +158,13 @@
 				C0D000000000000000000016 /* DuplicateScanner.swift */,
 				C0D00000000000000000001B /* AITagging.swift */,
                 C0D00000000000000000001C /* LibrarySync.swift */,
+                C0E90000000000000000001C /* LibraryBackups.swift */,
                 C0D00000000000000000001D /* OnboardingView.swift */,
                 C0D00000000000000000001F /* FolderUsage.swift */,
                 C0D000000000000000000020 /* AssetClipboard.swift */,
                 C0D000000000000000000021 /* GalleryLayout.swift */,
+                C01000000000000000000012 /* ColorRecommendationsView.swift */,
+                C01000000000000000000011 /* ColorRecommendations.swift */,
                 EAC000000000000000000002 /* AppUpdate.swift */,
                 C0D00000000000000000001E /* tutorial-orange.png */,
 				C0D000000000000000000017 /* poster-1.png */,
@@ -331,10 +340,13 @@
 				C0D000000000000000000006 /* DuplicateScanner.swift in Sources */,
 				C0D00000000000000000000B /* AITagging.swift in Sources */,
                 C0D00000000000000000000C /* LibrarySync.swift in Sources */,
+                C0E90000000000000000000C /* LibraryBackups.swift in Sources */,
                 C0D00000000000000000000D /* OnboardingView.swift in Sources */,
                 C0D00000000000000000000F /* FolderUsage.swift in Sources */,
                 C0D000000000000000000010 /* AssetClipboard.swift in Sources */,
                 C0D000000000000000000030 /* GalleryLayout.swift in Sources */,
+                C01000000000000000000002 /* ColorRecommendationsView.swift in Sources */,
+                C01000000000000000000001 /* ColorRecommendations.swift in Sources */,
                 EAC000000000000000000001 /* AppUpdate.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
@@ -513,7 +525,7 @@
 			isa = XCBuildConfiguration;
 			buildSettings = {
 				CODE_SIGN_STYLE = Automatic;
-				CURRENT_PROJECT_VERSION = 13;
+				CURRENT_PROJECT_VERSION = 14;
 				ENABLE_APP_SANDBOX = YES;
 				ENABLE_HARDENED_RUNTIME = YES;
 				ENABLE_OUTGOING_NETWORK_CONNECTIONS = YES;
@@ -528,7 +540,7 @@
 					"@executable_path/../../../../Frameworks",
 				);
 				MACOSX_DEPLOYMENT_TARGET = 14.0;
-				MARKETING_VERSION = 1.3;
+				MARKETING_VERSION = 1.4;
 				OTHER_LDFLAGS = (
 					"-framework",
 					SafariServices,
@@ -548,7 +560,7 @@
 			isa = XCBuildConfiguration;
 			buildSettings = {
 				CODE_SIGN_STYLE = Automatic;
-				CURRENT_PROJECT_VERSION = 13;
+				CURRENT_PROJECT_VERSION = 14;
 				ENABLE_APP_SANDBOX = YES;
 				ENABLE_HARDENED_RUNTIME = YES;
 				ENABLE_OUTGOING_NETWORK_CONNECTIONS = YES;
@@ -563,7 +575,7 @@
 					"@executable_path/../../../../Frameworks",
 				);
 				MACOSX_DEPLOYMENT_TARGET = 14.0;
-				MARKETING_VERSION = 1.3;
+				MARKETING_VERSION = 1.4;
 				OTHER_LDFLAGS = (
 					"-framework",
 					SafariServices,
@@ -587,7 +599,7 @@
 				CODE_SIGN_ENTITLEMENTS = InspirationLibrary/Debug.entitlements;
                 CODE_SIGN_STYLE = Automatic;
 				COMBINE_HIDPI_IMAGES = YES;
-				CURRENT_PROJECT_VERSION = 13;
+				CURRENT_PROJECT_VERSION = 14;
 				ENABLE_APP_SANDBOX = NO;
 				ENABLE_HARDENED_RUNTIME = YES;
 				ENABLE_OUTGOING_NETWORK_CONNECTIONS = YES;
@@ -602,7 +614,7 @@
 					"$(inherited)",
 					"@executable_path/../Frameworks",
 				);
-				MARKETING_VERSION = 1.3;
+				MARKETING_VERSION = 1.4;
 				MACOSX_DEPLOYMENT_TARGET = 14.0;
 				OTHER_LDFLAGS = (
 					"-framework",
@@ -629,7 +641,7 @@
 				ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = AccentColor;
 				CODE_SIGN_STYLE = Automatic;
 				COMBINE_HIDPI_IMAGES = YES;
-				CURRENT_PROJECT_VERSION = 13;
+				CURRENT_PROJECT_VERSION = 14;
 				ENABLE_APP_SANDBOX = NO;
 				ENABLE_HARDENED_RUNTIME = YES;
 				ENABLE_OUTGOING_NETWORK_CONNECTIONS = YES;
@@ -644,7 +656,7 @@
 					"$(inherited)",
 					"@executable_path/../Frameworks",
 				);
-				MARKETING_VERSION = 1.3;
+				MARKETING_VERSION = 1.4;
 				MACOSX_DEPLOYMENT_TARGET = 14.0;
 				OTHER_LDFLAGS = (
 					"-framework",

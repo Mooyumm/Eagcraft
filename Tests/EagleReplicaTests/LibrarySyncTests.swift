@@ -196,3 +196,246 @@ final class LibrarySyncTests: XCTestCase {
         XCTAssertEqual(a.smartFolders, before)
     }
 }
+
+extension LibrarySyncTests {
+    func testOneHundredIdleExchangesIncludingRestartDoNotRewriteIndexOrBackups() throws {
+        let root = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        defer { try? FileManager.default.removeItem(at: root) }
+        var store = try emptyStore(root.appendingPathComponent("A"))
+        let cloud = root.appendingPathComponent("Cloud")
+        for name in ["Zulu", "Alice", "Beta"] { _ = store.addFolder(named: name) }
+        let asset = try store.importFile(at: source, folder: "Zulu")
+        let time = Date()
+        store.update(asset.id) {
+            $0.aiChatMessages = [AIChatMessage(role: .user, content: "A", createdAt: time),
+                                 AIChatMessage(role: .assistant, content: "B", createdAt: time)]
+        }
+        var state = try exchange(store, cloud: cloud, writer: "A")
+        let backups = LibraryBackups(root: store.libraryURL)
+        let initial = try backups.usage().history.map(\.id)
+        let file = store.libraryURL.appendingPathComponent("index.json")
+        let original = try Data(contentsOf: file)
+        let wire = try LibrarySyncCodec.expand(LibrarySyncCodec.flatten(original))
+        try store.applySyncSnapshot(wire)
+        let inode = try FileManager.default.attributesOfItem(atPath: file.path)[.systemFileNumber] as? NSNumber
+        for round in 0..<100 {
+            if round == 50 { store = LibraryStore(rootURL: store.libraryURL) }
+            let revision = store.saveRevision
+            let next = try exchange(store, cloud: cloud, writer: "A", previous: state)
+            XCTAssertEqual(next.state, state.state)
+            XCTAssertFalse(next.needsApply)
+            XCTAssertEqual(store.saveRevision, revision)
+            state = next
+        }
+        XCTAssertEqual(try Data(contentsOf: file), original)
+        XCTAssertEqual(try FileManager.default.attributesOfItem(atPath: file.path)[.systemFileNumber] as? NSNumber, inode)
+        XCTAssertEqual(try backups.usage().history.map(\.id), initial)
+    }
+
+    func testRestoreProtectsPreviousIndexAndRefusesMissingOriginal() async throws {
+        let root = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        defer { try? FileManager.default.removeItem(at: root) }
+        let store = try emptyStore(root)
+        let asset = try store.importFile(at: source, folder: "")
+        let backups = LibraryBackups(root: store.libraryURL)
+        let old = try store.syncSnapshot()
+        try backups.save(old)
+        let entry = try XCTUnwrap(backups.usage().history.first { try backups.read($0) == old })
+        store.update(asset.id) { $0.note = "keep this version" }
+        let modified = try store.syncSnapshot()
+        try await store.restoreBackup(entry)
+        XCTAssertEqual(try store.syncSnapshot(), old)
+        let safe = try XCTUnwrap(backups.usage().history.first(where: \.isProtected))
+        XCTAssertEqual(try backups.read(safe), modified)
+        try FileManager.default.removeItem(at: XCTUnwrap(store.imageURL(for: asset)))
+        do { try await store.restoreBackup(safe); XCTFail("Missing original") } catch {}
+        XCTAssertEqual(try store.syncSnapshot(), old)
+    }
+
+    func testManagedRetentionAndCanonicalDeduplication() throws {
+        let root = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        defer { try? FileManager.default.removeItem(at: root) }
+        let backups = LibraryBackups(root: root)
+        let first = Data(#"{"items":[],"folders":[]}"#.utf8)
+        try backups.save(first)
+        try backups.save(Data(#"{ "folders": [], "items": [], "lastSelection": null }"#.utf8))
+        XCTAssertEqual(try backups.usage().history.count, 1)
+        try backups.save(first, protected: true)
+        for n in 0..<36 {
+            try backups.save(LibrarySyncCodec.encode(["items": [], "folders": ["V\(n)"]]))
+        }
+        let versions = try backups.usage().history
+        XCTAssertEqual(versions.count, 31)
+        XCTAssertEqual(versions.filter(\.isProtected).count, 1)
+        try backups.prune(byteLimit: 55)
+        XCTAssertEqual(try backups.usage().history.count, 2)
+        try backups.prune(now: Date().addingTimeInterval(31 * 86400))
+        XCTAssertEqual(try backups.usage().history.count, 1)
+        XCTAssertEqual(try backups.read(XCTUnwrap(backups.usage().history.first)), first)
+    }
+
+    func testLegacyCleanupPreservesNewestReferencedCorruptAndDistinctVersions() async throws {
+        let root = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        defer { try? FileManager.default.removeItem(at: root) }
+        let store = try emptyStore(root)
+        let backups = LibraryBackups(root: store.libraryURL)
+        let dir = store.libraryURL.appendingPathComponent("sync-backups")
+        try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
+        func write(_ data: Data, age: Double) throws -> URL {
+            let url = dir.appendingPathComponent(UUID().uuidString + ".json")
+            try data.write(to: url)
+            try FileManager.default.setAttributes([.modificationDate: Date().addingTimeInterval(-age)], ofItemAtPath: url.path)
+            return url
+        }
+        let data = try store.syncSnapshot()
+        let newest = try write(data, age: 0)
+        let duplicate = try write(data, age: 3)
+        let referred = try write(data, age: 5)
+        try Data(referred.lastPathComponent.utf8).write(to: store.libraryURL.appendingPathComponent("references.json"))
+        let other = try write(data + Data(" ".utf8), age: 80 * 86400)
+        let bad1 = try write(Data("bad".utf8), age: 3)
+        let bad2 = try write(Data("bad".utf8), age: 2)
+        let removed = try await backups.deduplicate(store: store)
+        XCTAssertEqual(removed, 1)
+        XCTAssertFalse(FileManager.default.fileExists(atPath: duplicate.path))
+        for url in [newest, referred, other, bad1, bad2] { XCTAssertTrue(FileManager.default.fileExists(atPath: url.path)) }
+        let again = try await backups.deduplicate(store: store)
+        XCTAssertEqual(again, 0)
+    }
+}
+
+extension LibrarySyncTests {
+    func testImplicitFolderOrderIsIdleAfterReconnect() throws {
+        let root = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        defer { try? FileManager.default.removeItem(at: root) }
+        let store = try emptyStore(root)
+        let cloud = root.appendingPathComponent("Cloud")
+        _ = store.addReferenceFolder(named: "Offline")
+        let data = try store.syncSnapshot()
+        let baseline = try LibrarySyncCodec.flatten(data)
+        var state = LibrarySyncState()
+        state.record(baseline, comparedTo: [:], writer: "A")
+        // Another writer kept the folder but last wrote an empty order list.
+        state.entries["referenceFoldersOrder"]?.value = Data("[]".utf8)
+        let result = try LibrarySyncDisk.exchange(indexData: data, assetURLs: [:], localRoot: store.libraryURL,
+                                                   cloudRoot: cloud, writer: "A", previous: state, baseline: baseline)
+        XCTAssertFalse(result.needsApply)
+        XCTAssertEqual(result.state, state)
+        XCTAssertEqual(try LibrarySyncCodec.flatten(result.index), baseline)
+    }
+
+    func testConflictingEditProtectsLocalIndexAndDoesNotNotifyAnotherSave() async throws {
+        let root = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        defer { try? FileManager.default.removeItem(at: root) }
+        let a = try emptyStore(root.appendingPathComponent("a"))
+        let b = try emptyStore(root.appendingPathComponent("b"))
+        let cloud = root.appendingPathComponent("Cloud")
+        let folder = a.addFolder(named: "Shared")
+        let a1 = try exchange(a, cloud: cloud, writer: "A")
+        let b1 = try exchange(b, cloud: cloud, writer: "B")
+        a.updateFolderNote(folder, note: "Offline A")
+        b.updateFolderNote(folder, note: "Offline B")
+        _ = try exchange(b, cloud: cloud, writer: "B", previous: b1)
+        let before = try a.syncSnapshot()
+        let result = try LibrarySyncDisk.exchange(indexData: before, assetURLs: [:], localRoot: a.libraryURL,
+                                                   cloudRoot: cloud, writer: "A", previous: a1.state,
+                                                   baseline: LibrarySyncCodec.flatten(a1.index))
+        XCTAssertTrue(result.conflict)
+        XCTAssertTrue(result.needsApply)
+        let observer = NotificationCenter.default.addObserver(forName: .libraryDidSave, object: a, queue: nil) { _ in
+            XCTFail("Applying remote data must not schedule itself again")
+        }
+        defer { NotificationCenter.default.removeObserver(observer) }
+        try a.applySyncSnapshot(result.index, conflict: result.conflict)
+        XCTAssertEqual(a.folderDetails.first?.note, "Offline B")
+        let backups = LibraryBackups(root: a.libraryURL)
+        let safe = try XCTUnwrap(backups.usage().history.first(where: \.isProtected))
+        XCTAssertEqual(try backups.read(safe), before)
+    }
+
+    func testUnreadableIndexIsNeverReplacedWithExamplesOrRemoteChanges() throws {
+        let root = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        defer { try? FileManager.default.removeItem(at: root) }
+        try FileManager.default.createDirectory(at: root, withIntermediateDirectories: true)
+        let file = root.appendingPathComponent("index.json")
+        let bad = Data("{".utf8)
+        try bad.write(to: file)
+        let store = LibraryStore(rootURL: root)
+        XCTAssertTrue(store.indexUnavailable)
+        XCTAssertTrue(store.items.isEmpty)
+        _ = store.addFolder(named: "Do not replace")
+        XCTAssertThrowsError(try store.applySyncSnapshot(Data(#"{"items":[],"folders":[]}"#.utf8)))
+        XCTAssertEqual(try Data(contentsOf: file), bad)
+    }
+
+    func testLinkedBackupDirectoryIsNeverFollowed() throws {
+        let root = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        defer { try? FileManager.default.removeItem(at: root) }
+        let external = root.appendingPathComponent("unrelated")
+        try FileManager.default.createDirectory(at: external, withIntermediateDirectories: true)
+        try FileManager.default.createSymbolicLink(at: root.appendingPathComponent("sync-backups"), withDestinationURL: external)
+        let backups = LibraryBackups(root: root)
+        XCTAssertThrowsError(try backups.save(Data(#"{"items":[],"folders":[]}"#.utf8)))
+        XCTAssertTrue(try FileManager.default.contentsOfDirectory(atPath: external.path).isEmpty)
+    }
+}
+
+extension LibrarySyncTests {
+    func testControllerRetriesAnUnavailablePeerWithoutTouchingIndexOrCache() async throws {
+        let root = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        defer { try? FileManager.default.removeItem(at: root) }
+        let store = try emptyStore(root)
+        let cloud = root.appendingPathComponent("LocalPeer", isDirectory: true)
+        try FileManager.default.createDirectory(at: cloud, withIntermediateDirectories: true)
+        let saved = store.libraryURL.appendingPathComponent(".icloud-connection")
+        try cloud.bookmarkData(options: [.withSecurityScope], includingResourceValuesForKeys: nil, relativeTo: nil)
+            .write(to: saved)
+        let controller = LibrarySyncController()
+        let cache = store.libraryURL.appendingPathComponent(".icloud-state")
+        let index = store.libraryURL.appendingPathComponent("index.json")
+        let backups = LibraryBackups(root: store.libraryURL)
+        func waitForFinish() async throws {
+            for _ in 0..<400 {
+                if !controller.isSyncing { return }
+                try await Task.sleep(for: .milliseconds(25))
+            }
+            XCTFail("Timed out waiting for temporary shared directory")
+        }
+        let initial = try Data(contentsOf: index)
+        controller.start(store: store)
+        controller.start(store: store)
+        try await waitForFinish()
+        let synced = try XCTUnwrap(controller.lastSync)
+        let fileNumber = try FileManager.default.attributesOfItem(atPath: cache.path)[.systemFileNumber] as? NSNumber
+        let placeholder = cloud.appendingPathComponent("devices/.peer.json.icloud")
+        try Data().write(to: placeholder)
+        controller.syncNow()
+        try await waitForFinish()
+        XCTAssertEqual(controller.lastSync, synced)
+        XCTAssertTrue(controller.status.contains("等待"))
+        try FileManager.default.removeItem(at: placeholder)
+        controller.libraryDidChange()
+        try await waitForFinish()
+        XCTAssertGreaterThan(try XCTUnwrap(controller.lastSync), synced)
+        XCTAssertEqual(try FileManager.default.attributesOfItem(atPath: cache.path)[.systemFileNumber] as? NSNumber, fileNumber)
+        XCTAssertTrue(try backups.usage().history.isEmpty)
+        XCTAssertEqual(try Data(contentsOf: index), initial)
+        controller.disconnect()
+    }
+
+    func testUserEditCapturesPreviousIndexAndNavigationDoesNot() throws {
+        let root = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        defer { try? FileManager.default.removeItem(at: root) }
+        let store = try emptyStore(root)
+        let backups = LibraryBackups(root: store.libraryURL)
+        store.rememberSelection(.section(.trash))
+        XCTAssertTrue(try backups.usage().history.isEmpty)
+        let before = try store.syncSnapshot()
+        _ = store.addFolder(named: "New")
+        let first = try XCTUnwrap(backups.usage().history.first)
+        XCTAssertEqual(try backups.read(first), before)
+        store.reloadLibrary()
+        store.rebuildAISmartFolders()
+        XCTAssertEqual(try backups.usage().history.map(\.id), [first.id])
+    }
+}

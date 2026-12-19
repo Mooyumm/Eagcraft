@@ -197,9 +197,123 @@ struct LibraryCloudSettingsView: View {
                         Button("断开同步") { sync.disconnect() }
                     }.disabled(sync.isSyncing)
                 }
-                Text("不同字段的修改会合并；同时修改同一字段时按同步版本确定结果。每次应用远端修改前会在本地 sync-backups 保存索引备份。云端保留文件副本，以便离线设备重新连接。")
+                Text("不同字段的修改会合并；同时修改同一字段时按同步版本确定结果。应用远端修改前会保存索引，可在「储存与备份」中恢复。云端保留文件副本，以便离线设备重新连接。")
                     .font(.caption).foregroundStyle(.secondary)
             }.padding(24)
         }
+    }
+}
+
+struct LibraryStorageView: View {
+    @ObservedObject var store: LibraryStore
+    @ObservedObject private var sync = LibrarySyncController.shared
+    @State private var usage: LibraryBackups.Usage?
+    @State private var versions: [LibraryBackups.Entry] = []
+    @State private var unavailable = 0
+    @State private var total: Int64 = 0
+    @State private var allocated: Int64 = 0
+    @State private var busy = false
+    @State private var message = ""
+    @State private var confirmCleanup = false
+    @State private var restore: LibraryBackups.Entry?
+
+    private func size(_ bytes: Int64) -> String {
+        bytes == 0 ? "0 KB" : ByteCountFormatter.string(fromByteCount: bytes, countStyle: .file)
+    }
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 12) {
+            HStack {
+                Text("储存与备份").font(.title2)
+                Spacer()
+                if busy { ProgressView().controlSize(.small) }
+                Button("刷新") { Task { await refresh() } }.disabled(busy)
+            }
+            if let usage {
+                HStack(spacing: 24) {
+                    metric("素材", size(usage.assets))
+                    metric("缩略图", size(usage.thumbnails))
+                    metric("历史索引 · \(usage.history.count) 份", size(total))
+                }
+                Text("历史索引在本机占用 \(size(allocated))，另有 \(unavailable) 份未下载。普通版本保留 30 天，最多 30 份、200 MB。")
+                    .font(.caption).foregroundStyle(.secondary)
+            }
+            HStack {
+                Text(sync.status).lineLimit(2)
+                Spacer()
+                if let date = sync.lastSync { Text(date.formatted(date: .abbreviated, time: .shortened)) }
+            }.font(.caption).foregroundStyle(.secondary)
+            Divider()
+            HStack {
+                Text("本机可用的历史索引").font(.headline)
+                Spacer()
+                Button("清理重复备份…") { confirmCleanup = true }
+                    .disabled(busy || !versions.contains(where: \.legacy))
+            }
+            if !message.isEmpty { Text(message).font(.caption).textSelection(.enabled) }
+            ScrollView {
+                LazyVStack(spacing: 9) {
+                    if versions.isEmpty && !busy { Text("暂无可用版本").foregroundStyle(.secondary) }
+                    ForEach(versions) { item in
+                        HStack {
+                            Text(item.date.formatted(date: .numeric, time: .standard)).monospacedDigit()
+                            Text(size(item.size)).foregroundStyle(.secondary)
+                            if item.isProtected { Image(systemName: "lock").help("受保护的版本") }
+                            Spacer()
+                            Button("查看") { NSWorkspace.shared.activateFileViewerSelecting([item.url]) }
+                            Button("恢复…") { restore = item }.disabled(busy || sync.isSyncing)
+                        }.font(.callout)
+                    }
+                }
+            }
+            Text("备份只含索引，恢复需要原图。清理会保留每种内容的最新副本，跳过未下载或无法验证的版本。")
+                .font(.caption).foregroundStyle(.secondary)
+        }
+        .padding(22)
+        .task(id: store.libraryURL) { await refresh() }
+        .alert("清理已下载的重复索引？", isPresented: $confirmCleanup) {
+            Button("取消", role: .cancel) {}
+            Button("清理", role: .destructive) { Task { await refresh(clean: true) } }
+        } message: {
+            Text("只删除内容完全相同的旧版副本。如果资源库位于 iCloud Drive，删除也会同步到其他设备。")
+        }
+        .alert("恢复历史索引？", isPresented: Binding(get: { restore != nil }, set: { if !$0 { restore = nil } }), presenting: restore) { item in
+            Button("取消", role: .cancel) {}
+            Button("恢复", role: .destructive) { Task { await refresh(recover: item) } }
+        } message: { item in
+            Text("将先保护当前索引，再恢复至 \(item.date.formatted())。之后新增的素材记录可能不再显示。启用同步时，修改会同步至其他设备。")
+        }
+    }
+
+    private func metric(_ name: String, _ value: String) -> some View {
+        VStack(alignment: .leading, spacing: 4) {
+            Text(name).font(.caption).foregroundStyle(.secondary)
+            Text(value).font(.title3).monospacedDigit()
+        }
+    }
+
+    private func refresh(clean: Bool = false, recover: LibraryBackups.Entry? = nil) async {
+        guard !busy else { return }
+        busy = true
+        defer { busy = false }
+        let backups = LibraryBackups(root: store.libraryURL)
+        message = ""
+        do {
+            if clean {
+                let removed = try await backups.deduplicate(store: store)
+                message = "已清理 \(removed) 份重复索引"
+            }
+            if let recover {
+                try await store.restoreBackup(recover)
+                message = "已恢复历史索引，并保护了恢复前的版本"
+            }
+            let result = try await Task.detached(priority: .utility) { try backups.usage() }.value
+            guard backups.root == store.libraryURL else { return }
+            versions = result.history.filter(\.downloaded)
+            unavailable = result.history.count - versions.count
+            total = result.history.reduce(0) { $0 + $1.size }
+            allocated = result.history.reduce(0) { $0 + $1.allocated }
+            usage = result
+        } catch { message = error.localizedDescription }
     }
 }

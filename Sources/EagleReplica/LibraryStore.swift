@@ -120,6 +120,7 @@ final class LibraryStore: ObservableObject {
     @Published private(set) var libraryURL: URL
     @Published private(set) var recentLibraryURLs: [URL] = []
     @Published private(set) var favoriteStyles: [String] = []
+    @Published private(set) var colorPairFeedback: [ColorPairFeedback] = []
     @Published private(set) var duplicateStatus = "导入时自动检查完全重复的图片"
     @Published private(set) var folderUsage = FolderUsageLedger()
     private(set) var saveRevision: UInt64 = 0
@@ -130,6 +131,10 @@ final class LibraryStore: ObservableObject {
     private var thumbnailsURL: URL
     private var incomingURL: URL
     private var indexURL: URL
+    private var lastSavedData: Data?
+    private var applyingSync = false
+    private var lastLocalBackup = Date.distantPast
+    private(set) var indexUnavailable = false
     private let remoteImageLoader: RemoteImageLoader
     private let persistsLibrarySelection: Bool
     private let folderUsageDefaults: UserDefaults?
@@ -230,6 +235,7 @@ final class LibraryStore: ObservableObject {
         let data = try Data(contentsOf: sourceIndexURL)
         let source = try JSONDecoder.library.decode(LibraryIndex.self, from: data)
 
+        try protectCurrentIndex()
         for folder in source.folders where !folders.contains(folder) { folders.append(folder) }
         for folder in source.referenceFolders ?? [] where !referenceFolders.contains(folder) {
             referenceFolders.append(folder)
@@ -241,6 +247,11 @@ final class LibraryStore: ObservableObject {
             smartFolders.append(smart)
         }
         favoriteStyles = orderedUniqueStyles(favoriteStyles + (source.favoriteStyles ?? []))
+        for feedback in source.colorPairFeedback ?? [] {
+            if let index = colorPairFeedback.firstIndex(where: { $0.id == feedback.id }) {
+                if feedback.updatedAt > colorPairFeedback[index].updatedAt { colorPairFeedback[index] = feedback }
+            } else { colorPairFeedback.append(feedback) }
+        }
         var digestIndex = exactDigestIndex()
         var imported = 0
         for sourceItem in source.items {
@@ -304,6 +315,7 @@ final class LibraryStore: ObservableObject {
                 case .random: locationMatches = !item.isTrashed
                 case .community: locationMatches = !item.isTrashed && !item.machineTags.isEmpty
                 case .tags: locationMatches = false
+                case .colorRecommendations: locationMatches = !item.isTrashed
                 case .trash: locationMatches = item.isTrashed
                 }
             }
@@ -382,6 +394,16 @@ final class LibraryStore: ObservableObject {
         guard let index = folderDetails.firstIndex(where: { $0.name == folder }) else { return }
         folderDetails[index].note = note
         save()
+    }
+
+    /// Pure path lookup for background image loading; it never waits on iCloud file metadata.
+    func imageCandidates(for item: LibraryItem, thumbnail: Bool = false) -> [URL] {
+        if let resource = item.bundledResource {
+            return resourceBundle.url(forResource: resource, withExtension: "png").map { [$0] } ?? []
+        }
+        guard let filename = item.storedFilename else { return [] }
+        let original = assetsURL.appendingPathComponent(filename)
+        return thumbnail ? [thumbnailsURL.appendingPathComponent(item.id.uuidString + ".jpg"), original] : [original]
     }
 
     func imageURL(for item: LibraryItem, thumbnail: Bool = false) -> URL? {
@@ -556,10 +578,8 @@ final class LibraryStore: ObservableObject {
 
     /// Finds an existing asset that is either byte-identical or visually near-identical.
     /// This is intentionally a read-only preflight so the caller can ask before importing.
-    func visualDuplicate(for data: Data) -> (item: LibraryItem, distance: Float)? {
-        let digest = Self.exactDigest(data: data)
-        if let index = exactDigestIndex()[digest] { return (items[index], 0) }
-        return DuplicateScanner.mostSimilarItem(to: data, among: items, store: self)
+    func visualDuplicate(for data: Data) async -> (item: LibraryItem, distance: Float)? {
+        return await DuplicateScanner.mostSimilarItem(to: data, among: items, store: self)
     }
 
     /// Reuses the existing asset while merging the requested folder/source metadata.
@@ -627,6 +647,7 @@ final class LibraryStore: ObservableObject {
             throw LibraryManagementError.invalidEagleLibrary
         }
 
+        try protectCurrentIndex()
         // Import is also the repair point for libraries created by older builds,
         // which could contain byte-for-byte duplicate assets.
         _ = consolidateExactDuplicates()
@@ -934,6 +955,7 @@ final class LibraryStore: ObservableObject {
         let previous = items[index]
         change(&items[index])
         let current = items[index]
+        guard current != previous else { return }
         let now = Date()
         applyTrashTransition(at: index, wasTrashed: wasTrashed, now: now)
         items[index].modifiedAt = now
@@ -949,6 +971,7 @@ final class LibraryStore: ObservableObject {
             let wasTrashed = items[index].isTrashed
             let previous = items[index]
             change(&items[index])
+            guard previous != items[index] else { continue }
             applyTrashTransition(at: index, wasTrashed: wasTrashed, now: now)
             items[index].modifiedAt = now
             gained.append(contentsOf: Self.folderGains(from: previous, to: items[index]))
@@ -1026,6 +1049,7 @@ final class LibraryStore: ObservableObject {
         maximumFolderCount: Int = 8,
         persist: Bool
     ) {
+        let previous = smartFolders
         struct Frequency {
             var displayName: String
             var itemIDs: Set<UUID>
@@ -1106,10 +1130,14 @@ final class LibraryStore: ObservableObject {
                 ))
             }
         }
-        if persist { save() }
+        if persist && smartFolders != previous { save() }
     }
 
-    func markOpened(_ id: UUID) { update(id) { $0.lastOpenedAt = Date() } }
+    func markOpened(_ id: UUID) {
+        guard let index = items.firstIndex(where: { $0.id == id }) else { return }
+        items[index].lastOpenedAt = Date()
+        save(origin: .navigation)
+    }
 
     /// Backfills palettes for legacy assets and Eagle records that did not contain one.
     func ensurePalette(_ id: UUID) async {
@@ -1124,6 +1152,33 @@ final class LibraryStore: ObservableObject {
               items[index].palette?.isEmpty != false else { return }
         items[index].palette = palette
         save()
+    }
+
+    /// Backfill in bounded batches, and never apply results after switching libraries.
+    func backfillRecommendationPalettes(progress: (Int, Int) -> Void) async -> Int {
+        let sourceLibrary = libraryURL
+        let pending = items.filter { !$0.isTrashed && $0.palette?.isEmpty != false }
+        var failures = 0
+        var unsaved = 0
+        progress(0, pending.count)
+        for (offset, item) in pending.enumerated() {
+            guard !Task.isCancelled, libraryURL == sourceLibrary else { break }
+            let urls = imageCandidates(for: item)
+            let colors = await Task.detached(priority: .utility) {
+                urls.first.map { ImagePaletteExtractor.extract(from: $0) } ?? []
+            }.value
+            guard libraryURL == sourceLibrary else { return failures }
+            if colors.isEmpty { failures += 1 }
+            else if let index = items.firstIndex(where: { $0.id == item.id && !$0.isTrashed }),
+                    items[index].palette?.isEmpty != false {
+                items[index].palette = colors
+                unsaved += 1
+            }
+            if unsaved >= 20 { save(); unsaved = 0 }
+            progress(offset + 1, pending.count)
+        }
+        if unsaved > 0, libraryURL == sourceLibrary { save() }
+        return failures
     }
 
     /// Adds assets to a folder without removing any of their existing folder memberships.
@@ -1421,7 +1476,7 @@ final class LibraryStore: ObservableObject {
         if case .folder(let folder) = selection { recordFolderOpened(folder) }
         guard selection != lastSelection else { return }
         lastSelection = selection
-        save()
+        save(origin: .navigation)
     }
 
     private func configureRoot(_ url: URL) {
@@ -1453,26 +1508,44 @@ final class LibraryStore: ObservableObject {
         UserDefaults.standard.set(recentLibraryURLs.map(\.path), forKey: Self.recentLibraryPathsKey)
     }
 
+    private func install(_ index: LibraryIndex) {
+        folders = index.folders
+        referenceFolders = index.referenceFolders ?? []
+        favoriteStyles = index.favoriteStyles ?? Array(StyleFavoritesStorage.decode(
+            UserDefaults.standard.string(forKey: "EagleReplica.styleLibrary.favoriteStyles") ?? "[]"
+        )).sorted()
+        items = index.items
+        colorPairFeedback = index.colorPairFeedback ?? []
+        smartFolders = index.smartFolders ?? []
+        eagleExtras = index.eagleExtras
+        let persistedDetails = index.folderDetails ?? []
+        folderDetails = folders.map { folder in
+            persistedDetails.first(where: { $0.name == folder }) ?? FolderDetails(name: folder)
+        }
+        lastSelection = validatedSelection(index.lastSelection)
+    }
+
     private func load() {
-        if let data = try? Data(contentsOf: indexURL),
-           let index = try? JSONDecoder.library.decode(LibraryIndex.self, from: data) {
-            folders = index.folders
-            referenceFolders = index.referenceFolders ?? []
-            favoriteStyles = index.favoriteStyles ?? Array(StyleFavoritesStorage.decode(
-                UserDefaults.standard.string(forKey: "EagleReplica.styleLibrary.favoriteStyles") ?? "[]"
-            )).sorted()
-            items = index.items
-            smartFolders = index.smartFolders ?? []
-            eagleExtras = index.eagleExtras
-            let persistedDetails = index.folderDetails ?? []
-            folderDetails = folders.map { folder in
-                persistedDetails.first(where: { $0.name == folder }) ?? FolderDetails(name: folder)
+        lastLocalBackup = .distantPast
+        indexUnavailable = false
+        lastSavedData = nil
+        if fileManager.fileExists(atPath: indexURL.path) {
+            guard let data = try? Data(contentsOf: indexURL),
+                  let index = try? JSONDecoder.library.decode(LibraryIndex.self, from: data) else {
+                // A temporarily unavailable cloud index must never be replaced by sample data.
+                indexUnavailable = true
+                duplicateStatus = "索引暂时不可读，已暂停保存和同步，请重新打开资源库"
+                return
             }
-            lastSelection = validatedSelection(index.lastSelection)
+            lastSavedData = data
+            install(index)
+            do { try LibraryBackups(root: rootURL).prune() }
+            catch { duplicateStatus = "备份清理失败：\(error.localizedDescription)" }
         } else {
             folders = ["照片素材", "文字设计", "配色", "插画设计", "油画风", "拼贴画"]
             referenceFolders = []
             favoriteStyles = []
+            colorPairFeedback = []
             folderDetails = folders.map { FolderDetails(name: $0) }
             eagleExtras = nil
             seedExamples()
@@ -1522,28 +1595,123 @@ final class LibraryStore: ObservableObject {
         save()
     }
 
+    func toggleColorFeedback(base: PairingColor, companion: PairingColor, action: ColorFeedbackAction) {
+        let key = ColorPairFeedback.key(base, companion)
+        if let index = colorPairFeedback.firstIndex(where: { $0.id == key }) {
+            colorPairFeedback[index].toggle(action)
+        } else {
+            var feedback = ColorPairFeedback(base: base, companion: companion)
+            feedback.toggle(action)
+            colorPairFeedback.append(feedback)
+        }
+        save()
+    }
+
     func syncSnapshot() throws -> Data {
         try JSONEncoder.library.encode(LibraryIndex(
             folders: folders, referenceFolders: referenceFolders, items: items,
             smartFolders: smartFolders, folderDetails: folderDetails,
-            lastSelection: lastSelection, eagleExtras: eagleExtras, favoriteStyles: favoriteStyles
+            lastSelection: lastSelection, eagleExtras: eagleExtras, favoriteStyles: favoriteStyles,
+            colorPairFeedback: colorPairFeedback
         ))
     }
 
-    func applySyncSnapshot(_ data: Data) throws {
-        var index = try JSONDecoder.library.decode(LibraryIndex.self, from: data)
+    static func validatedIndex(_ data: Data) throws -> LibraryIndex {
+        let index = try JSONDecoder.library.decode(LibraryIndex.self, from: data)
+        guard Set(index.items.map(\.id)).count == index.items.count,
+              Set(index.folders).count == index.folders.count,
+              Set((index.smartFolders ?? []).map(\.id)).count == index.smartFolders?.count ?? 0,
+              Set((index.folderDetails ?? []).map(\.name)).count == index.folderDetails?.count ?? 0 else {
+            throw LibraryManagementError.invalidLibrary
+        }
+        return index
+    }
+
+    // The wire format stores these collections as maps. Keep local display order
+    // for existing IDs, appending new records in deterministic wire order.
+    private func ordered<T: Identifiable>(_ incoming: [T], like local: [T]) -> [T] {
+        var ranks: [T.ID: Int] = [:]
+        for (rank, value) in local.enumerated() { ranks[value.id] = rank }
+        return incoming.sorted { ranks[$0.id, default: .max] < ranks[$1.id, default: .max] }
+    }
+
+    func applySyncSnapshot(_ data: Data, conflict: Bool = false) throws {
+        var index = try Self.validatedIndex(data)
         index.lastSelection = lastSelection
+        index.items = ordered(index.items, like: items)
+        let chats = Dictionary(items.map { ($0.id, $0.chatMessages) }, uniquingKeysWith: { a, _ in a })
+        for i in index.items.indices {
+            guard let messages = index.items[i].aiChatMessages else { continue }
+            // ISO 8601 serialization only has second precision. Preserve the
+            // existing sequence when a question and answer share a timestamp.
+            let sequence = ordered(messages, like: chats[index.items[i].id] ?? [])
+            index.items[i].aiChatMessages = sequence.sorted { $0.createdAt < $1.createdAt }
+        }
+        index.smartFolders = ordered(index.smartFolders ?? [], like: smartFolders)
+        index.colorPairFeedback = ordered(index.colorPairFeedback ?? [], like: colorPairFeedback)
+        let details = index.folderDetails ?? []
+        index.folderDetails = index.folders.map { name in
+            details.first { $0.name == name } ?? folderDetails.first { $0.name == name } ?? FolderDetails(name: name)
+        }
         let encoded = try JSONEncoder.library.encode(index)
         let current = try syncSnapshot()
         guard current != encoded else { return }
-        let backup = rootURL.appendingPathComponent("sync-backups", isDirectory: true)
-        try fileManager.createDirectory(at: backup, withIntermediateDirectories: true)
-        try current.write(to: backup.appendingPathComponent(UUID().uuidString + ".json"), options: .atomic)
-        try encoded.write(to: indexURL, options: .atomic)
-        load()
-        // A sync snapshot can introduce duplicates even after the one-time migration.
+        try verifyCurrentIndex()
+        try LibraryBackups(root: rootURL).save(current, protected: conflict)
+        applyingSync = true
+        defer { applyingSync = false }
+        try replaceIndex(index, data: encoded)
+        rebuildAISmartFolders(persist: true)
         checkExactDuplicates()
+    }
+
+    private func verifyCurrentIndex() throws {
+        guard !indexUnavailable, let lastSavedData, try Data(contentsOf: indexURL) == lastSavedData else {
+            throw CocoaError(.fileWriteFileExists, userInfo: [NSLocalizedDescriptionKey: "资源库索引已在外部变化，请重新打开后重试"])
+        }
+    }
+
+    private func protectCurrentIndex() throws {
+        try verifyCurrentIndex()
+        guard let lastSavedData else { throw LibraryManagementError.invalidLibrary }
+        try LibraryBackups(root: rootURL).save(lastSavedData, protected: true)
+    }
+
+    private func replaceIndex(_ index: LibraryIndex, data: Data) throws {
+        try data.write(to: indexURL, options: .atomic)
+        lastSavedData = data
+        install(index)
         saveRevision += 1
+    }
+
+    func restoreBackup(_ entry: LibraryBackups.Entry) async throws {
+        let root = rootURL
+        let revision = saveRevision
+        let backups = LibraryBackups(root: root)
+        let data = try await Task.detached { try backups.read(entry) }.value
+        let index = try Self.validatedIndex(data)
+        let files = try recoveryFiles(index)
+        try await Task.detached { try LibraryBackups.verify(files) }.value
+        guard rootURL == root, saveRevision == revision else { throw LibraryManagementError.invalidLibrary }
+        try protectCurrentIndex()
+        try replaceIndex(index, data: data)
+        NotificationCenter.default.post(name: .libraryDidSave, object: self)
+    }
+
+    func validateBackup(_ data: Data, root: URL) throws -> [URL] {
+        guard root == rootURL else { throw LibraryManagementError.invalidLibrary }
+        return try recoveryFiles(Self.validatedIndex(data))
+    }
+
+    private func recoveryFiles(_ index: LibraryIndex) throws -> [URL] {
+        try index.items.map { item in
+            if let filename = item.storedFilename {
+                guard filename == (filename as NSString).lastPathComponent,
+                      !filename.isEmpty, filename != ".", filename != ".." else { throw LibrarySyncError.invalidAsset }
+            }
+            guard let url = imageCandidates(for: item).first else { throw LibrarySyncError.invalidAsset }
+            return url
+        }
     }
 
     private func seedExamples() {
@@ -1561,21 +1729,26 @@ final class LibraryStore: ObservableObject {
         }
     }
 
-    private func save() {
-        guard let data = try? JSONEncoder.library.encode(LibraryIndex(
-            folders: folders,
-            referenceFolders: referenceFolders,
-            items: items,
-            smartFolders: smartFolders,
-            folderDetails: folderDetails,
-            lastSelection: lastSelection,
-            eagleExtras: eagleExtras,
-            favoriteStyles: favoriteStyles
-        )) else { return }
+    private enum SaveOrigin { case edit, navigation }
+
+    private func save(origin: SaveOrigin = .edit) {
+        guard !indexUnavailable else { return }
         do {
+            let data = try syncSnapshot()
+            guard lastSavedData != data else { return }
+            let publish = !applyingSync && origin == .edit
+            if publish, let previous = lastSavedData, Date().timeIntervalSince(lastLocalBackup) >= 2 {
+                // A failure in optional local history must not lose the user's edit.
+                // Incoming sync and explicit restore still require a durable backup.
+                do {
+                    try LibraryBackups(root: rootURL).save(previous)
+                    lastLocalBackup = Date()
+                } catch { duplicateStatus = "未能创建本地历史版本：\(error.localizedDescription)" }
+            }
             try data.write(to: indexURL, options: .atomic)
+            lastSavedData = data
             saveRevision += 1
-            NotificationCenter.default.post(name: .libraryDidSave, object: self)
+            if publish { NotificationCenter.default.post(name: .libraryDidSave, object: self) }
         } catch {
             duplicateStatus = "资源库保存失败：\(error.localizedDescription)"
         }

@@ -75,3 +75,73 @@ enum JustifiedGalleryLayout {
         return rows
     }
 }
+
+// MARK: - Background image decoding
+
+import ImageIO
+
+struct AssetImageRequest: Hashable, Sendable {
+    let urls: [URL]
+    let revision: Date
+    let maximumPixelSize: Int
+}
+
+final class DecodedAssetImage: @unchecked Sendable {
+    nonisolated let image: CGImage
+    nonisolated init(_ image: CGImage) { self.image = image }
+}
+
+/// Bounded decoding and an in-memory pixel cache, shared by grid, inspector and preview.
+actor AssetImageLoader {
+    static let shared = AssetImageLoader()
+    private let cache = NSCache<NSString, DecodedAssetImage>()
+    private let queue: OperationQueue
+    private var pending: [AssetImageRequest: Task<DecodedAssetImage?, Never>] = [:]
+    private(set) var decodeCount = 0
+
+    init() {
+        queue = OperationQueue()
+        queue.name = "Eagcraft.ImageDecode"
+        queue.qualityOfService = .userInitiated
+        queue.maxConcurrentOperationCount = 3
+        cache.totalCostLimit = 128 * 1024 * 1024
+        cache.countLimit = 400
+    }
+
+    func image(for request: AssetImageRequest) async -> DecodedAssetImage? {
+        let key = "\(request.urls.map(\.path).joined(separator: "\n"))|\(request.revision.timeIntervalSince1970)|\(request.maximumPixelSize)" as NSString
+        if let image = cache.object(forKey: key) { return image }
+        if let task = pending[request] { return await task.value }
+        let queue = queue
+        let task = Task.detached(priority: .userInitiated) {
+            await withCheckedContinuation { continuation in
+                queue.addOperation {
+                    let result = autoreleasepool { Self.decode(request) }
+                    continuation.resume(returning: result)
+                }
+            }
+        }
+        pending[request] = task
+        let result = await task.value
+        pending[request] = nil
+        if let result {
+            decodeCount += 1
+            cache.setObject(result, forKey: key, cost: result.image.bytesPerRow * result.image.height)
+        }
+        return result
+    }
+
+    private nonisolated static func decode(_ request: AssetImageRequest) -> DecodedAssetImage? {
+        for url in request.urls {
+            guard let source = CGImageSourceCreateWithURL(url as CFURL, [kCGImageSourceShouldCache: false] as CFDictionary),
+                  let image = CGImageSourceCreateThumbnailAtIndex(source, 0, [
+                    kCGImageSourceCreateThumbnailFromImageAlways: true,
+                    kCGImageSourceCreateThumbnailWithTransform: true,
+                    kCGImageSourceShouldCacheImmediately: true,
+                    kCGImageSourceThumbnailMaxPixelSize: request.maximumPixelSize
+                  ] as CFDictionary) else { continue }
+            return DecodedAssetImage(image)
+        }
+        return nil
+    }
+}
