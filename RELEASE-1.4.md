@@ -1,6 +1,6 @@
 # 灵感库 1.4（构建 14）
 
-本次在 GitHub 发布主程序和 Safari 扩展的源码。要使用 1.4，请按 [开发说明](docs/DEVELOPMENT.zh-CN.md) 从源码构建。旧版预发布安装包和自动更新源保持不变。
+[下载 Mac 安装包与源码](https://github.com/Mooyumm/Eagcraft/releases/tag/v1.4.0)。DMG 适用于 Apple 芯片 Mac 和 macOS 14 及以上版本，采用本地临时签名，未经公证。也可按 [开发说明](docs/DEVELOPMENT.zh-CN.md) 从源码构建。旧版预览与自动更新源保持不变。
 
 ## 同步与备份
 

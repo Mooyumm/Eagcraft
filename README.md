@@ -25,9 +25,9 @@ A native macOS asset library for collecting, organizing, and rediscovering visua
 
 ## 下载与安装
 
-最新源码为 **灵感库 1.4（构建 14）**。本次只发布源码，使用新版请按下方步骤构建。详见 [1.4 更新说明](RELEASE-1.4.md)。
+[下载灵感库 1.4（构建 14）安装包及源码](https://github.com/Mooyumm/Eagcraft/releases/tag/v1.4.0) · [1.4 更新说明](RELEASE-1.4.md)
 
-GitHub Releases 仍提供 **灵感库 1.3（构建 12）** 预发布安装包。该包不包含本次同步备份修复和自动更新功能。
+[1.1](https://github.com/Mooyumm/Eagcraft/releases/tag/v1.1.0)、[1.2](https://github.com/Mooyumm/Eagcraft/releases/tag/v1.2.0) 和 [1.3](https://github.com/Mooyumm/Eagcraft/releases/tag/v1.3.0) 供历史查阅。旧版缺少 1.4 的重复备份修复，请勿用旧版打开现用素材库。
 
 | 项目 | 要求 |
 | --- | --- |
@@ -39,7 +39,7 @@ GitHub Releases 仍提供 **灵感库 1.3（构建 12）** 预发布安装包。
 
 安装包为本地临时签名，未公证；macOS 可能阻止首次打开。在确认下载来源后，可检查「系统设置 → 隐私与安全性」中的「仍要打开」。
 
-旧版安装包来自 2026-09-14 的构建，未在另一台 Mac 上验证安装。
+安装包未在另一台 Mac 上验证。建议先独立备份素材与索引，再手动升级。
 
 ## 浏览器采集
 

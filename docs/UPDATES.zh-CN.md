@@ -4,7 +4,7 @@ Xcode 主应用集成 Sparkle 2.10.1。设置 → 软件更新提供当前版本
 
 更新源为 `https://raw.githubusercontent.com/Mooyumm/Eagcraft/main/updates/appcast.xml`。仅使用 Sparkle 校验通过的 Ed25519 签名包，解压之前验证签名。更新替换应用包，素材目录、索引、偏好与钥匙串留在原处。网络失败后可以手动重试。
 
-当前源码为灵感库 1.4（构建 14），主程序和 Safari 扩展使用相同版本。本次仅发布源码，更新源仍为空。旧版 1.3（构建 12）安装包未集成更新器，需手动安装新构建。GitHub 上的 `v0.1.0-preview` 安装包不能用作 1.4 更新包。
+当前源码为灵感库 1.4（构建 14），主程序和 Safari 扩展使用相同版本。[GitHub Releases](https://github.com/Mooyumm/Eagcraft/releases/tag/v1.4.0) 提供手动安装包和源码，自动更新源仍为空。旧版 1.3（构建 12）安装包未集成更新器，需手动安装新构建。GitHub 上的 `v0.1.0-preview` 安装包不能用作 1.4 更新包。
 
 ## 维护发布
 
